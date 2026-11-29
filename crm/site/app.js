@@ -537,7 +537,9 @@ function addPersonForm(org) {
   if (!canEdit()) return '';
   return `<details class="add"><summary>Add a person</summary><form id="add-person" data-org="${esc(org)}" class="open" autocomplete="off">
     <label>Name <input id="p-name" required></label>
-    <label>Email <input id="p-email" type="email" required></label>
+    <label>Who they are <select id="p-type"><option value="">a contact</option><option value="team">our team (email optional)</option><option value="agent">one of our agents</option><option value="synthetic">a synthetic user (example domains only)</option></select></label>
+    <label>Email <input id="p-email" type="email"></label>
+    <label>Twin inbox <span class="muted">(optional, reserved example domains only)</span> <input id="p-twin" type="email"></label>
     <label>Role <span class="muted">(optional)</span> <input id="p-role"></label>
     <label>Where we met <span class="muted">(optional, e.g. Web Summit 2026)</span> <input id="p-met" maxlength="120"></label>
     <button type="submit">Show what will be written</button> <span id="form-error" class="warn"></span></form></details>`;
@@ -671,7 +673,7 @@ function wireActions() {
       const rec = await ME.signKeyRecord(keyRecord(V, { person: pid, ...got, how: $(`[data-keyhow="${pid}"]`).value, verified_by: me(), verified_at: nowIso(), ...mine }));
       ask(`Record ${V.people.find((p) => p.id === pid)?.name}'s key?`, () => ({ files: [keyFile(rec)], note: `Key ${rec.fp}${rec.label ? ` (${rec.label})` : ''}, signed for by you (${rec.verifier_fp}).` }));
     } catch (e) { err.className = 'warn'; err.textContent = 'Not added: ' + e.message; } });
-  $('#add-person')?.addEventListener('submit', (ev) => { ev.preventDefault(); ask('Add this person?', () => personFile(V, { id: newId('p'), name: $('#p-name').value, email: $('#p-email').value, role: $('#p-role').value, met: $('#p-met').value, org: ev.target.dataset.org, by: me(), at: nowIso() })); });
+  $('#add-person')?.addEventListener('submit', (ev) => { ev.preventDefault(); ask('Add this person?', () => personFile(V, { id: newId('p'), name: $('#p-name').value, email: $('#p-email').value, type: $('#p-type').value, twin: $('#p-twin').value, role: $('#p-role').value, met: $('#p-met').value, org: ev.target.dataset.org, by: me(), at: nowIso() })); });
   $('#nk-copy')?.addEventListener('click', () => { $('#nk').select(); navigator.clipboard?.writeText($('#nk').value).catch(() => {}); });
   $('#nk-done')?.addEventListener('click', () => { NEWKEY = null; route(); });
   for (const b of document.querySelectorAll('[data-link]')) b.addEventListener('click', () => {

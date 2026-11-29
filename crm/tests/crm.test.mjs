@@ -240,7 +240,8 @@ test('import: a CSV the team fills in becomes the CRM files, shown before writin
   assert.equal(after.actions[0].kind, 'linkedin');
   // existing company matched by domain, existing email not duplicated, bad rows reported, not guessed
   const again = importFiles(after, 'company,domain,person,email,last_contact_date\nAnything,harbour.example.com,Ana,ana@harbour.example.com,\n,x.example.com,,,\nNew Co,new.example.com,Someone,,\nBad Date Co,bad.example.com,,,24/11\n', { by: 'Owner A', at: '2026-11-24T12:00:00Z', newId: mk });
-  assert.equal(again.report.orgs, 2); assert.equal(again.report.people, 0);
+  // New Co's row names a person with no email, so the whole row is refused (29 Nov 2026); only Bad Date Co is added.
+  assert.equal(again.report.orgs, 1); assert.equal(again.report.people, 0);
   assert.deepEqual(again.report.skipped.map((s) => s.split(':')[0]), ['line 3', 'line 4', 'line 5']);
   assert.throws(() => importFiles(v, 'name,email\nA,a@b.example.com', { by: 'x', at: '2026-11-24T12:00:00Z' }), /"company" column/);
   assert.throws(() => importFiles(v, csv, { by: '', at: '2026-11-24T12:00:00Z' }), /your name/);
@@ -458,4 +459,13 @@ test('hot list: case ids, nine stages, who waits, overdue then Dinis then longes
   const bad = readVault({ ...f, 'crm/onboarding/x.json': JSON.stringify({ schema: 'crm.onboarding/1', case: 'Jane Doe', stage: 'late', waits: 'x', since: 'x' }) });
   assert.equal(checkCrm(bad).filter((e) => e.startsWith('onboarding Jane Doe')).length, 4);
   void o2;
+});
+
+test('import: a row naming a person with no email adds nothing, not even the company (c.crm.flows, 29 Nov 2026)', async () => {
+  const { importFiles } = await import('../model/crm.mjs');
+  const v = readVault(withCrm(twin())), at = '2026-11-29T12:00:00Z';
+  const r = importFiles(v, 'company,person,email\nLonely Example Ltd,Pat Sample,\nCompany Only Example,,\n', { by: 'me', at });
+  assert.equal(r.report.orgs, 1); assert.equal(r.report.people, 0);
+  assert.ok(!r.files.some((f) => /Lonely/.test(f.text)));
+  assert.match(r.report.skipped.join(' '), /line 2: a person with no email/);
 });

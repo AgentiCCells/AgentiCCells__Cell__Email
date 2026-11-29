@@ -486,6 +486,10 @@ export function importFiles(v, text, { by, at, newId: mk = newId }) {
     const line = n + 2, r = Object.fromEntries(head.map((h, i) => [h, String(cells[i] ?? '').trim()]));
     const skip = (why) => report.skipped.push(`line ${line}: ${why}`);
     if (!r.company) return skip('no company');
+    // A person named with no email is refused, and then the whole row is: no company is added for them alone
+    // (c.crm.flows, 29 Nov 2026: "an import row with a blank person still adds an empty company"). A team member may
+    // come without an email.
+    if (r.person && !r.email && (r.type || '').toLowerCase() !== 'team') return skip('a person with no email is not added (add their email, or leave the person out)');
     const view = { ...v, orgs, people };
     let org = (r.domain && byDomain.get(r.domain.toLowerCase())) || byName.get(r.company.toLowerCase());
     if (!org) {
