@@ -469,3 +469,13 @@ test('import: a row naming a person with no email adds nothing, not even the com
   assert.ok(!r.files.some((f) => /Lonely/.test(f.text)));
   assert.match(r.report.skipped.join(' '), /line 2: a person with no email/);
 });
+
+test('timeline marks a simulated action, so the company page can badge it (c.crm.flows, 29 Nov 2026)', async () => {
+  const { personFile, actionFile, timeline } = await import('../model/crm.mjs');
+  const v = readVault(withCrm(twin())), org = v.orgs[0].id, at = '2026-11-25T12:00:00Z';
+  const [s] = personFile(v, { id: 'p-syn', name: 'Avery Test', email: 'avery@north.example.com', org, type: 'synthetic', by: 'me', at });
+  const v2 = readVault({ ...withCrm(twin()), [s.path]: s.text });
+  const [a] = actionFile(v2, { id: 'a-sim', org, person: 'p-syn', kind: 'email', direction: 'in', at: '2026-11-25', by: 'me', summary: 'Simulated reply', logged_at: at, simulated: true });
+  const t = timeline(readVault({ ...withCrm(twin()), [s.path]: s.text, [a.path]: a.text }), org);
+  assert.equal(t.find((e) => e.id === 'a-sim').simulated, true);
+});
