@@ -17,7 +17,7 @@ Updated 1 Dec 2026, 17:53 UTC (session clock). Hand-over: a new session reads th
 ## Next
 - Land check: welcome v1.2 (1e2021e) by the conductor.
 - When Dinis sends a key QR picture: decode (jsQR), check (pki parseKeyCode, checkBundle), open a case via pm, ask cl-1.maestro to seal, get the sealed QR text back, draw it here and give Dinis the picture in this session.
-- Follow design's member fixes (crm-ux-037 to 040) with admin-dev (3), session_018yvwtPaYRV9LqZ23qcNM74.
+- Follow design's member fixes (crm-ux-037 to 040) with admin-dev (3).
 
 ## Waiting on Dinis
 - Access tokens: per person, who issues, in the hand-over QR (org-dec00045/46), and the three create-and-share questions (filed by pm).
