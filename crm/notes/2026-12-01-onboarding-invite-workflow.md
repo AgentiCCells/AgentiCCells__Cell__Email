@@ -37,7 +37,7 @@ The invite link: `https://crm.tool.sovereignweb.site/app/#/me?invite={case id}&b
 >
 > 1. Open this link on the phone you'll use for the CRM: {invite link}
 > 2. Type your name and tap Log in. If it offers Face ID, Touch ID or Windows Hello, say yes. (If it says it could not copy the picture, ignore that.)
-> 3. Tap "Send on WhatsApp" and press send: it sends me your public key, which is fine to share.
+> 3. Tap "Send on WhatsApp". If WhatsApp asks which chat, choose me ({inviter first name}), then press send. It sends me your public key, which is fine to share.
 > 4. I'll send back a link made for that phone's browser. Tap it on the same phone and the vault appears.
 >
 > Please use the same browser both times: your key lives only in that browser. Any trouble, just reply here.
@@ -87,6 +87,14 @@ From cl-1.crm.sherpa's cold walk 01 (CRM v0.1.82, WhatsApp invitee on an iPhone,
 5. The paste error is developer text.
 6. The reply opens only in the browser that sent the key, and nothing says so: someone who sends from a laptop and opens WhatsApp on a phone gets nowhere (sherpa walk 02). The drafts now say to do everything on one device; the You page should say it too.
 7. Step 1 does not say what happens next. Suggested line under Send on WhatsApp: "Dinis sends back a QR code made for this browser. Open this page again on the same phone and drop it in step 2."
+
+Recheck 01 on v0.1.92 (iPhone 13, cl-1.crm.sherpa, walks/2026-12-01__recheck-01-v0.1.92), all passed to cl-1.conductor.crm:
+
+- The invite link lands on the plain Log in page: no "{by} invited you", no list of the steps.
+- Without `wa=` in the link, Send on WhatsApp asks for a chat. The WhatsApp draft now says to choose the inviter; with the inviter's number in the link it opens their chat directly.
+- A broken hand-over link still gives the developer error.
+- Step 2 on the page still talks about a QR code, while step 1 and the drafts say a link comes back.
+- Not yet tested: a good hand-over link, and the wrong-browser case.
 
 ## 2.6 Checklist for the first real invite (to learn from it)
 
