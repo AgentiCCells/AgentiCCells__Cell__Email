@@ -33,7 +33,7 @@ The invite link: `https://crm.tool.sovereignweb.site/app/#/me?invite={case id}&b
 
 ### 2.1 Invite, WhatsApp
 
-> Hi {first name}, I'd like to give you access to our CRM vault "{vault name}". It takes about two minutes, and nothing secret is sent here.
+> Hi {first name}, I'd like to give you access to our CRM vault "{vault name}". It takes about two minutes, and nothing secret is sent here. Do all of this on the phone you will use the CRM on.
 >
 > 1. Open this link on the phone you'll use for the CRM: {invite link}
 > 2. Type your name and tap Log in. If it offers Face ID, Touch ID or Windows Hello, say yes. (If it says it could not copy the picture, ignore that.)
@@ -48,7 +48,7 @@ The invite link: `https://crm.tool.sovereignweb.site/app/#/me?invite={case id}&b
 >
 > Hi {first name},
 >
-> I'd like to give you access to our CRM vault "{vault name}". It takes about two minutes and no password or secret is sent by email.
+> I'd like to give you access to our CRM vault "{vault name}". It takes about two minutes and no password or secret is sent by email. Please do every step on the one device you will use the CRM on: what I send back opens only in the browser that sent me your key.
 >
 > 1. On the computer or phone you'll use for the CRM, open {invite link}
 > 2. Type your name and press Log in. If your device offers a passkey (Touch ID, Face ID, Windows Hello), accept it: it locks your key to you.
@@ -85,7 +85,8 @@ From cl-1.crm.sherpa's cold walk 01 (CRM v0.1.82, WhatsApp invitee on an iPhone,
 3. The Today invite button is cut off on phones.
 4. "Open your vault" asks invitees for vault keys and tokens.
 5. The paste error is developer text.
-6. Step 1 does not say what happens next. Suggested line under Send on WhatsApp: "Dinis sends back a QR code made for this browser. Open this page again on the same phone and drop it in step 2."
+6. The reply opens only in the browser that sent the key, and nothing says so: someone who sends from a laptop and opens WhatsApp on a phone gets nowhere (sherpa walk 02). The drafts now say to do everything on one device; the You page should say it too.
+7. Step 1 does not say what happens next. Suggested line under Send on WhatsApp: "Dinis sends back a QR code made for this browser. Open this page again on the same phone and drop it in step 2."
 
 ## 3. One-tap additions proposed for the CRM (cl-1.conductor.crm builds)
 
