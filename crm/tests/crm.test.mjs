@@ -168,7 +168,7 @@ test('adding companies and people: the exact files, and refusals', async () => {
   const v = readVault(twin());
   const at = '2026-11-23T23:40:00Z';
   const [org, lead] = companyFiles(v, { id: 'o-0a0b0c0d', name: 'Example Newco (demo)', domain: 'Newco.Example.com', kind: 'prospect', owner: 'Owner A', at, next_step: 'Say hello' });
-  assert.equal(org.path, 'orgs/o-0a0b0c0d.json');
+  assert.equal(org.path, 'orgs/o-0a0b0c0d/org.json'); // new companies go in their own folder (1 Dec 2026)
   assert.deepEqual(org.record, { schema: 'crm.org/1', id: 'o-0a0b0c0d', name: 'Example Newco (demo)', domain: 'newco.example.com', kind: 'prospect', added_by: 'Owner A', added_at: at });
   assert.deepEqual(lead.record, { schema: 'crm.lead/1', org: 'o-0a0b0c0d', stage: 'new', owner: 'Owner A', next_step: 'Say hello', updated_at: at });
   assert.throws(() => companyFiles(v, { id: 'x', name: '', owner: 'a', at }), /needs a name/);
@@ -534,4 +534,32 @@ test('people: people/<id>.json or people/<id>/person.json, the folder wins, noth
   const v2 = readVault({ ...files, [f.path]: f.text });
   assert.ok(v2.people.some((p) => p.id === 'p04'));
   assert.deepEqual(crmWarnings(readVault({ 'people/p02.json': files['people/p02.json'] })), []);
+});
+
+test('companies: orgs/<id>.json or orgs/<id>/org.json, the folder wins, nothing else under orgs/ is a company', async () => {
+  // Per-company folders, agreed with cl-1.conductor.crm on 1 Dec 2026. By cl-1.crm.vault-app@SovereignWebsite.dinis.
+  const { companyFiles, orgPath, crmWarnings } = await import('../model/crm.mjs');
+  const org = (id, name, domain) => JSON.stringify({ schema: 'crm.org/1', id, name, domain, kind: 'partner' });
+  const files = {
+    'orgs/o01.json': org('o01', 'Old Name', 'one.example.com'),
+    'orgs/o01/org.json': org('o01', 'New Name', 'one.example.com'),
+    'orgs/o01/inbox/2026-12-01T10-00-00Z-x.json': JSON.stringify({ id: 'not-a-company', name: 'Inbox item' }),
+    'orgs/o01/notes/2026-12-01-call.json': JSON.stringify({ name: 'not a company either' }),
+    'orgs/o02.json': org('o02', 'Legacy Co', 'two.example.com'),
+    'orgs/o03/org.json': org('o03', 'Folder Co', 'three.example.com'),
+    'people/p01/person.json': JSON.stringify({ schema: 'crm.person/1', id: 'p01', name: 'Ana', emails: ['ana@three.example.com'], org: 'o03' }),
+    'crm/leads/o03.json': JSON.stringify({ schema: 'crm.lead/1', org: 'o03', stage: 'new', owner: 'Owner A' }),
+  };
+  const v = readVault(files);
+  assert.deepEqual(v.orgs.map((o) => o.name).sort(), ['Folder Co', 'Legacy Co', 'New Name']);
+  assert.deepEqual(checkCrm(v), []);
+  assert.deepEqual(crmWarnings(v), ['company o01: both orgs/o01.json and orgs/o01/org.json exist; the folder\'s is used']);
+  assert.equal(orgPath(v, 'o02'), 'orgs/o02.json');
+  assert.equal(orgPath(v, 'o03'), 'orgs/o03/org.json');
+  const [f, lead] = companyFiles(v, { id: 'o04', name: 'New Co', domain: 'four.example.com', owner: 'Owner A', at: '2026-12-01T10:00:00Z' });
+  assert.equal(f.path, 'orgs/o04/org.json');
+  assert.equal(lead.path, 'crm/leads/o04.json');
+  const v2 = readVault({ ...files, [f.path]: f.text, [lead.path]: lead.text });
+  assert.ok(v2.orgs.some((o) => o.id === 'o04'));
+  assert.deepEqual(checkCrm(v2), []);
 });

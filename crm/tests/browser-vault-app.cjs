@@ -16,7 +16,9 @@ function mockVault() {
   const files = {
     'manifest.json': JSON.stringify({ schema: 'crm.vault/1', synthetic: false, name: 'CRM team (mock)', owner: 'Team', created_at: '2026-12-01T01:00:00Z', twin: null, confidential: false }),
     'crm/stages.json': JSON.stringify({ schema: 'crm.stages/1', stages: [{ id: 'new', name: 'New' }, { id: 'won', name: 'Won' }] }),
-    'orgs/o1.json': JSON.stringify({ schema: 'crm.org/1', id: 'o1', name: 'Example Org', domain: 'example.org', kind: 'partner' }),
+    'orgs/o1/org.json': JSON.stringify({ schema: 'crm.org/1', id: 'o1', name: 'Example Org', domain: 'example.org', kind: 'partner' }),
+    'orgs/o1/notes/2026-12-01-call.md': '# Call with Example Org\n\nThey want a **pilot**.\n',
+    'orgs/o1/inbox/2026-12-01T11-00-00Z-c.json': JSON.stringify({ id: 'not-a-company', subject: 'Company inbox item' }),
     'crm/leads/o1.json': JSON.stringify({ schema: 'crm.lead/1', org: 'o1', stage: 'new', owner: 'A' }),
     'people/p1/person.json': JSON.stringify({ schema: 'crm.person/1', id: 'p1', name: 'Pat Example', emails: ['pat@example.org'], org: 'o1' }),
     'people/p1/inbox/2026-12-01-x.json': JSON.stringify({ schema: 'crm.inbox/1', note: 'not a person' }),
@@ -82,6 +84,13 @@ function mockVault() {
       if (ppl !== 2) fails.push(`sg@${width}: expected 2 people, got ${ppl}`);
       await p.click('main table .link:has-text("Pat Example")');
       const t = await text();
+      await nav('Companies');
+      const orgs = await p.$$eval('main tbody tr', (r) => r.length);
+      if (orgs !== 1) fails.push(`sg@${width}: expected 1 company, got ${orgs}`);
+      await p.click('main table .link:has-text("Example Org")');
+      const ot = await text();
+      if (!ot.includes('2026-12-01-call.md') || !ot.includes('Its folder')) fails.push(`sg@${width}: the company's folder is not shown`);
+      await nav('People'); await p.click('main table .link:has-text("Pat Example")');
       if (!t.includes('2026-12-01-hello.md')) fails.push(`sg@${width}: the person's notes are not shown`);
       await p.click('main details.note-doc summary');
       await p.waitForSelector('main details.note-doc .md h4');

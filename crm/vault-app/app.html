@@ -108,17 +108,23 @@ async function readSome(paths, onProgress) {
   await Promise.all(Array.from({ length: 8 }, worker));
   return files;
 }
-const wanted = (p) => READ_PREFIXES.some((x) => (x.endsWith('/') ? p.startsWith(x) && p.endsWith('.json') : p === x)) && !/^people\/[^/]+\/(?!person\.json$)/.test(p);
+const wanted = (p) => READ_PREFIXES.some((x) => (x.endsWith('/') ? p.startsWith(x) && p.endsWith('.json') : p === x)) && !/^people\/[^/]+\/(?!person\.json$)/.test(p) && !/^orgs\/[^/]+\/(?!org\.json$)/.test(p);
 
-// Per-person folders (agreed with cl-1.conductor.crm, 1 Dec 2026): the model reads people/<id>.json or
-// people/<id>/person.json as a person (the folder wins); people/<id>/notes, files and inbox are listed here.
-function personFolders(all) {
-  const f = {};
+// Folders per person and company (agreed with cl-1.conductor.crm, 1 Dec 2026): the model reads people/<id>.json or
+// people/<id>/person.json, and orgs/<id>.json or orgs/<id>/org.json (the folder wins); their notes, files and inbox
+// are listed here.
+function folders(all, dir) {
+  const f = {}, re = new RegExp(`^${dir}/([^/]+)/(notes|files|inbox)/(.+)$`);
   for (const { path, size } of all) {
-    const m = /^people\/([^/]+)\/(notes|files|inbox)\/(.+)$/.exec(path);
+    const m = re.exec(path);
     if (m) ((f[m[1]] ||= { notes: [], files: [], inbox: [] })[m[2]]).push({ path, name: m[3], size });
   }
   return f;
+}
+// A person's or company's folder: notes, files and inbox.
+function folderPanel(f, dir, id) {
+  if (!f) return h('p', { class: 'note' }, `No folder yet (${dir}/${id}/notes, files, inbox).`);
+  return h('div', {}, h('h4', {}, 'Notes'), f.notes.length ? [...f.notes].sort((a, b) => b.name.localeCompare(a.name)).map(noteDoc) : h('p', { class: 'note' }, 'No notes.'), h('h4', {}, 'Files'), filesPanel(f.files), h('h4', {}, 'Inbox'), inboxPanel(f.inbox));
 }
 
 // ---------- safety: never show a secret ----------
@@ -288,7 +294,7 @@ function inboxPanel(list) {
 }
 
 // ---------- state and routing (in-page; never assigns location.hash) ----------
-let V = null, ALL = [], FOLDERS = {}, ERRORS = [], DEMO_MODE = false, route = { view: 'overview' }, trail = [];
+let V = null, ALL = [], FOLDERS = {}, ORG_FOLDERS = {}, ERRORS = [], DEMO_MODE = false, route = { view: 'overview' }, trail = [];
 const byId = (list, id, key = 'id') => list.find((x) => x[key] === id) || null;
 const orgName = (id) => byId(V.orgs, id)?.name || id || '';
 const personName = (id) => byId(V.people, id)?.name || id || '';
@@ -372,12 +378,11 @@ const VIEW_FNS = {
       h('h3', {}, 'Actions'), actionsTable(acts, false),
       h('h3', {}, 'Drafts'), draftsTable(ob, twinDrafts),
       h('h3', {}, 'Their folder'),
-      f ? h('div', {}, h('h4', {}, 'Notes'), f.notes.length ? [...f.notes].sort((a, b) => b.name.localeCompare(a.name)).map(noteDoc) : h('p', { class: 'note' }, 'No notes.'), h('h4', {}, 'Files'), filesPanel(f.files), h('h4', {}, 'Inbox'), inboxPanel(f.inbox))
-        : h('p', { class: 'note' }, `No folder yet (people/${id}/notes, files, inbox).`),
+      folderPanel(f, 'people', id),
     );
   },
   orgs() {
-    return h('div', {}, h('h2', {}, 'Companies'), table([['Name', (o) => toOrg(o.id)], ['Domain', (o) => o.domain || ''], ['Kind', (o) => o.kind || ''], ['People', (o) => String(V.people.filter((p) => p.org === o.id).length)], ['Stage', (o) => stageName(byId(V.leads, o.id, 'org')?.stage)]], [...V.orgs].sort((a, b) => String(a.name).localeCompare(String(b.name))), 'No companies yet.'));
+    return h('div', {}, h('h2', {}, 'Companies'), table([['Name', (o) => toOrg(o.id)], ['Domain', (o) => o.domain || ''], ['Kind', (o) => o.kind || ''], ['People', (o) => String(V.people.filter((p) => p.org === o.id).length)], ['Stage', (o) => stageName(byId(V.leads, o.id, 'org')?.stage)], ['Folder', (o) => (ORG_FOLDERS[o.id] ? 'yes' : '')]], [...V.orgs].sort((a, b) => String(a.name).localeCompare(String(b.name))), 'No companies yet.'));
   },
   org({ id }) {
     const o = byId(V.orgs, id);
@@ -392,6 +397,7 @@ const VIEW_FNS = {
       h('h3', {}, 'Actions'), actionsTable(acts, true),
       h('h3', {}, 'Drafts'), draftsTable(CRM.outbox(V, id), (V.drafts || []).filter((d) => d.org === id)),
       h('h3', {}, 'Onboarding'), onboardingTable((V.onboarding || []).filter((x) => x.org === id)),
+      h('h3', {}, 'Its folder'), folderPanel(ORG_FOLDERS[id], 'orgs', id),
     );
   },
   leads() {
@@ -471,7 +477,7 @@ async function start() {
     ALL = Object.keys(files).map((path) => ({ path, size: files[path].length }));
   }
   RAWTEXT = files;
-  FOLDERS = personFolders(ALL);
+  FOLDERS = folders(ALL, 'people'); ORG_FOLDERS = folders(ALL, 'orgs');
   V = CRM.readVault(Object.fromEntries(Object.entries(files).filter(([, t]) => t != null)));
   try { ERRORS = [...CRM.checkCrm(V), ...CRM.crmWarnings(V).map((w) => 'Warning: ' + w)]; } catch (e) { ERRORS = ['checks could not run: ' + e.message]; }
   const m = V.manifest || {};
