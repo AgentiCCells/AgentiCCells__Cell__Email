@@ -1,0 +1,113 @@
+// Tests for crm/llm/llm.mjs with fake providers only: no network, no key. Made-up records at reserved example domains.
+// By cl-1.crm.llm@SovereignWebsite.dinis, 2026-12-01. Apache-2.0.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { unsecret, redact, buildContext, messagesFor, costOf, formatCost, ledger, answerLabel, narrationText, localVoices, chromeLocal, sgVault, relay, ask, SYSTEM_PROMPT } from '../llm/llm.mjs';
+
+const VIEW = {
+  title: 'Example Analytics (demo)', vault: 'Example CRM (demo)',
+  records: [
+    { kind: 'company', data: { id: 'o01', name: 'Example Analytics (demo)', domain: 'analytics.example.com' } },
+    { kind: 'person', data: { id: 'p01', name: 'Ana Costa', emails: ['ana.costa@analytics.example.com'] } },
+    { kind: 'key', data: { person: 'p01', code: 'k1.' + 'A'.repeat(80), fp: 'sha256:0000000000000001' } },
+  ],
+};
+const fakeKey = () => 'sk-or-v1-' + 'x'.repeat(40);
+
+test('secrets are hidden before anything is sent', () => {
+  assert.equal(unsecret(`key ${fakeKey()} end`), 'key [hidden] end');
+  assert.equal(unsecret('m1.' + 'B'.repeat(70)), '[hidden]');
+  assert.deepEqual(redact({ token: 'abc', nested: { password: 'x', ok: 'fine' } }), { token: '[hidden]', nested: { password: '[hidden]', ok: 'fine' } });
+  const c = buildContext(VIEW);
+  assert.ok(!c.text.includes('AAAA'), 'the key code is not in the context');
+  assert.ok(c.text.includes('"code":"[hidden]"'));
+  assert.ok(c.text.includes('ana.costa@analytics.example.com'));
+  assert.equal(c.records, 3);
+});
+
+test('the context is capped and says what it left out', () => {
+  const big = { title: 't', records: Array.from({ length: 50 }, (_, i) => ({ kind: 'note', data: 'x'.repeat(1000) + i })) };
+  const c = buildContext(big, { maxChars: 5000 });
+  assert.ok(c.truncated);
+  assert.ok(c.chars < 5200);
+  assert.match(c.text, /more records not sent/);
+});
+
+test('messages mark the records as material and refuse an empty question', () => {
+  const m = messagesFor('Who is the contact?', buildContext(VIEW));
+  assert.equal(m[0].content, SYSTEM_PROMPT);
+  assert.match(m[1].content, /^<records>/);
+  assert.equal(m.at(-1).content, 'Who is the contact?');
+  assert.throws(() => messagesFor('  ', buildContext(VIEW)));
+});
+
+test('cost: reported wins, estimates carry a ~, unknown says so', () => {
+  assert.deepEqual(costOf({ reported: 0.0012, source: 'OpenRouter usage.cost' }), { usd: 0.0012, source: 'OpenRouter usage.cost', estimated: false });
+  const e = costOf({ usage: { in: 6000, out: 400 }, price: { in: 0.1e-6, out: 0.5e-6 } });
+  assert.ok(Math.abs(e.usd - 0.0008) < 1e-12);
+  assert.equal(formatCost(e), '~$0.0008 (estimate)');
+  assert.equal(formatCost(costOf({})), 'cost unknown');
+  assert.equal(formatCost({ usd: 0, estimated: false }), '$0');
+  const b = ledger(); b.add({ cost: { usd: 0.01, estimated: false } }); b.add({ cost: e }); b.add({ cost: { usd: null } });
+  const t = b.total(); assert.equal(t.n, 3); assert.equal(t.unknown, 1); assert.ok(t.estimated);
+});
+
+test('every answer is labelled, and narration says a model wrote it', () => {
+  const l = answerLabel({ model: 'anthropic/claude-haiku-5.5', cost: { usd: 0.0008, estimated: true } }, { label: 'OpenRouter through the SG/Vault host' }, '2026-12-01T04:00:00Z');
+  assert.equal(l, 'Written by a model: anthropic/claude-haiku-5.5 via OpenRouter through the SG/Vault host, 2026-12-01 04:00 UTC, ~$0.0008 (estimate)');
+  assert.match(narrationText('Hello\n there'), /^This answer was written by a model\. Hello there$/);
+  const voices = [{ name: 'Google UK English', lang: 'en-GB', localService: false }, { name: 'Daniel', lang: 'en-GB', localService: true }, { name: 'Amelie', lang: 'fr-FR', localService: true }];
+  assert.deepEqual(localVoices(voices).map((v) => v.name), ['Daniel']);
+});
+
+test('chrome-local: absent, not downloaded, and a streamed answer at $0', async () => {
+  assert.equal((await chromeLocal({}).available()).ok, false);
+  assert.equal((await chromeLocal({ LanguageModel: { availability: async () => 'downloadable' } }).available()).canDownload, true);
+  let seen = null;
+  const LanguageModel = {
+    availability: async () => 'available',
+    create: async (o) => { seen = o; return { async *promptStreaming() { yield 'Ana '; yield 'Costa.'; }, destroy() {} }; },
+  };
+  const p = chromeLocal({ LanguageModel });
+  assert.equal((await p.available()).ok, true);
+  const deltas = [];
+  const r = await ask({ provider: p, view: VIEW, question: 'Who?', onDelta: (t) => deltas.push(t) });
+  assert.equal(r.content, 'Ana Costa.');
+  assert.deepEqual(deltas, ['Ana ', 'Ana Costa.']);
+  assert.equal(r.cost.usd, 0);
+  assert.equal(seen.initialPrompts[0].role, 'system');
+  assert.match(r.label, /^Written by a model: chrome-built-in via this device/);
+});
+
+test('sg-vault: maps the host reasons and passes the host cost through', async () => {
+  assert.match((await sgVault({ llm: { available: async () => ({ ok: false, reason: 'ENOKEY' }) } }).available()).reason, /No model key/);
+  const sg = { llm: {
+    available: async () => ({ ok: true, model: 'anthropic/claude-haiku-5.5', remaining: { calls: null, cost: 1 } }),
+    models: async () => [{ id: 'anthropic/claude-haiku-5.5' }],
+    chat: async (req, on) => { on?.('Hi', 'Hi'); return { content: 'Hi', model: req.model, usage: { prompt_tokens: 10, completion_tokens: 2 }, cost: { value: 0.00002, source: 'stream', estimated: true }, id: 'g1' }; },
+  } };
+  const p = sgVault(sg, { model: 'anthropic/claude-haiku-5.5' });
+  assert.deepEqual((await p.available()).models, ['anthropic/claude-haiku-5.5']);
+  const book = ledger();
+  const r = await ask({ provider: p, view: VIEW, question: 'Hello?', book });
+  assert.deepEqual(r.usage, { in: 10, out: 2 });
+  assert.equal(formatCost(r.cost), '~under $0.0001 (estimate)');
+  assert.equal(book.calls.length, 1);
+});
+
+test('relay: https only, no Authorization header, OpenRouter cost used when present', async () => {
+  assert.throws(() => relay({ baseUrl: 'http://relay.example.com/v1' }));
+  let req = null;
+  const fetchFn = async (url, init) => { req = { url, init }; return { ok: true, json: async () => ({ id: 'gen-1', model: 'anthropic/claude-haiku-5.5', choices: [{ message: { content: 'Answer' } }], usage: { prompt_tokens: 6000, completion_tokens: 400, cost: 0.00081 } }) }; };
+  const p = relay({ baseUrl: 'https://relay.example.com/v1/', model: 'anthropic/claude-haiku-5.5', fetchFn });
+  const r = await ask({ provider: p, view: VIEW, question: 'Summarise' });
+  assert.equal(req.url, 'https://relay.example.com/v1/chat/completions');
+  assert.equal(req.init.credentials, 'omit');
+  assert.ok(!Object.keys(req.init.headers).some((h) => /authorization/i.test(h)));
+  assert.ok(!req.init.body.includes('AAAA'));
+  assert.deepEqual(r.cost, { usd: 0.00081, source: 'OpenRouter usage.cost', estimated: false });
+  const p2 = relay({ baseUrl: 'https://relay.example.com/v1', model: 'm', prices: { m: { in: 1e-6, out: 1e-6 } }, fetchFn: async () => ({ ok: true, json: async () => ({ choices: [{ message: { content: '' } }], usage: { prompt_tokens: 100, completion_tokens: 100 } }) }) });
+  assert.equal((await ask({ provider: p2, view: VIEW, question: 'x' })).cost.estimated, true);
+  const p3 = relay({ baseUrl: 'https://relay.example.com/v1', fetchFn: async () => ({ ok: false, status: 429 }) });
+  await assert.rejects(ask({ provider: p3, view: VIEW, question: 'x' }), /429/);
+});
