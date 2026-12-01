@@ -48,6 +48,10 @@ jobs:
             echo "== browser-$t"
             node "crm/tests/browser-$t.cjs" "$RUNNER_TEMP/shots/$t"
           done
+          echo "== browser-decision"
+          node crm/tests/browser-decision.cjs "$RUNNER_TEMP/shots/decision"
+          echo "== browser-foryou-index"
+          node crm/tests/browser-foryou-index.cjs
           echo "== browser-vault-app"
           node crm/tests/browser-vault-app.cjs crm/_build/vault-app/index.html "$RUNNER_TEMP/shots/vault-app"
       - name: Keep the screenshots when a browser test fails

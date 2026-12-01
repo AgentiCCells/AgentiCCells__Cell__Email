@@ -32,4 +32,10 @@ const idx = join(dir, 'index.json');
 const list = existsSync(idx) ? JSON.parse(readFileSync(idx, 'utf8')) : { schema: 'crm.for-you/1', about: 'Decision requests sealed to one browser key; only that browser opens them. Answers come back signed, through the Requests lane.', items: [] };
 list.items = list.items.filter((x) => x.id !== d.id).concat([{ id: d.id, sealed_at: at, needed_by: d.needed_by || null, sealed }]);
 writeFileSync(idx, JSON.stringify(list, null, 2) + '\n');
-console.log(`sealed ${d.id} to ${toBundle.signing_fingerprint}; written to ${idx}`);
+// The list of browsers that have questions (for/index.json), so a browser with none fetches nothing and logs no 404
+// (cl-1.crm.qa, QA-001). It holds fingerprints only, which are already the folder names.
+const all = join(need('site'), 'site', 'app', 'for', 'index.json');
+const known = existsSync(all) ? JSON.parse(readFileSync(all, 'utf8')) : { schema: 'crm.for-you.index/1', about: 'The browser keys that have decision requests waiting (for/<fp>/index.json). Fingerprints only.', fingerprints: [] };
+known.fingerprints = [...new Set([...(known.fingerprints || []), toBundle.signing_fingerprint.replace(':', '-')])].sort();
+writeFileSync(all, JSON.stringify(known, null, 2) + '\n');
+console.log(`sealed ${d.id} to ${toBundle.signing_fingerprint}; written to ${idx}; listed in ${all}`);

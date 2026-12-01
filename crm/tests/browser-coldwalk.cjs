@@ -41,6 +41,13 @@ const check = (ok, what) => { if (!ok) errors.push(what); };
     const status = ((await p.textContent('#copy-status').catch(() => '')) || '').trim();
     check(status === '', `${width} You: after Log in the copy status says "${status}"`);
     check(/^Dinis sends back a link made for this browser\. Open it on this same phone\.$/.test(((await p.textContent('.next-step').catch(() => '')) || '').trim()), `${width} You: no line on what happens next`);
+    check(/^Do this on the device you will use the CRM on: what comes back opens only in this browser\.$/.test(((await p.textContent('.device-note').catch(() => '')) || '').trim()), `${width} You: no line on using one device`);
+    // A code sealed to another browser's key: a plain reason with both fingerprints (org-task0026).
+    const other = JSON.stringify({ v: 1, kind: 'pki.sgit.ai/qr/sealed/v1', to: 'sha256:0123456789abcdef', code: 'm1.0123456789abcdef.AAAA.AAAA.AAAA' });
+    await p.fill('#rc-text', other); await p.click('#receive [type=submit]');
+    await p.waitForFunction(() => /Not opened/.test(document.querySelector('#rc-status')?.textContent || ''), null, { timeout: 15000 }).catch(() => {});
+    const why = ((await p.textContent('#rc-status')) || '').trim();
+    check(/^Not opened: This code was made for another browser's key \(sha256:0123456789abcdef\), not this browser's \(sha256:[0-9a-f]{16}\)\./.test(why), `${width} other key: "${why}"`);
     await wide('You, logged in');
     if (OUT && width === 320) await p.screenshot({ path: path.join(OUT, 'you-320.png'), fullPage: true });
 
