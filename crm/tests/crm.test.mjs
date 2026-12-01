@@ -759,3 +759,66 @@ test('reader checks as warnings to the ontologist spec, VAULT_SCHEMAS, ISO with 
   assert.equal(f.record.logged_at, '2026-12-01T13:00:01Z');
   assert.throws(() => actionFile(v, { id: 'a5', org: 'o1', kind: 'note', direction: 'none', at: '2026-12-01', by: 'A', summary: 's', logged_at: '2026-12-01T13:00:00+01:00' }), /ISO time/, 'offsets other than Z stay refused');
 });
+
+test("readAll reads a vault's files a pool at a time, in the walk's order (org-task0034, QA-005)", async () => {
+  // A stand-in for the vault library: folders load on demand, getFile resolves after a delay that varies per file.
+  // By cl-1.crm.vault-app@SovereignWebsite.dinis, 1 Dec 2026.
+  const { readAll } = await import('../site/vault.js');
+  const tree = { '/': ['manifest.json', 'orgs/', 'people/', 'index.html'], '/orgs': [], '/people': [] };
+  for (let i = 0; i < 30; i++) tree['/orgs'].push(`o${String(i).padStart(2, '0')}.json`);
+  for (let i = 0; i < 20; i++) tree['/people'].push(`p${String(i).padStart(2, '0')}.json`);
+  let live = 0, peak = 0, loaded = [];
+  const fake = {
+    needsLoading: (p) => p !== '/' && !loaded.includes(p),
+    loadSubTreeOnDemand: async (p) => { loaded.push(p); },
+    listFolder: (p) => tree[p].map((n) => (n.endsWith('/') ? { name: n.slice(0, -1), type: 'folder' } : { name: n, type: 'file' })),
+    getFile: async (folder, name) => {
+      live++; peak = Math.max(peak, live);
+      await new Promise((r) => setTimeout(r, 5 + ((name.charCodeAt(1) * 7 + name.length) % 11)));
+      live--;
+      return new TextEncoder().encode(JSON.stringify({ at: folder, name }));
+    },
+  };
+  const t0 = Date.now();
+  const out = await readAll(fake, { pool: 8 });
+  const keys = Object.keys(out);
+  assert.equal(keys.length, 51, 'every .json file, not index.html');
+  assert.deepEqual(keys, ['manifest.json', ...tree['/orgs'].map((n) => 'orgs/' + n), ...tree['/people'].map((n) => 'people/' + n)], "the walk's order");
+  assert.deepEqual(JSON.parse(out['people/p07.json']), { at: '/people', name: 'p07.json' });
+  assert.ok(peak > 1 && peak <= 8, `reads overlap, at most the pool at once (peak ${peak})`);
+  assert.ok(Date.now() - t0 < 51 * 5, 'faster than one at a time');
+  await assert.rejects(readAll(fake, { limit: 10 }), /more than 10 files/);
+  const one = await readAll(fake, { pool: 1 });
+  assert.deepEqual(Object.keys(one), keys, 'the same map with a pool of one');
+});
+
+test('readAll batch-prefetches trees and blobs where the vault library offers batchLoad (org-task0034)', async () => {
+  // A stand-in shaped like sg-vault v0.2.3: nodes with _tree_id until loaded, an object store with batchLoad and a cache.
+  // By cl-1.crm.vault-app@SovereignWebsite.dinis, 1 Dec 2026.
+  const { readAll } = await import('../site/vault.js');
+  const nodes = { '/': { type: 'folder', _loaded: true, children: {} } };
+  const subtrees = {};
+  for (let i = 0; i < 60; i++) {
+    const id = `org-${i}`;
+    nodes['/'].children[id] = { type: 'folder', children: {}, _tree_id: `tree-${i}`, _loaded: false };
+    subtrees[`tree-${i}`] = { [`${id}.json`]: `blob-${i}`, 'notes.md': `blob-n${i}`, 'photo.png': `blob-p${i}` };
+  }
+  const cache = new Set(), batches = [];
+  let singleLoads = 0;
+  const loadObj = async (id) => { if (!cache.has(id)) { singleLoads++; cache.add(id); } };
+  const find = (path) => path === '/' ? nodes['/'] : nodes['/'].children[path.slice(1)];
+  const fake = {
+    _findNode: find,
+    _objectStore: { batchLoad: async (ids) => { batches.push(ids.length); for (const id of ids) cache.add(id); return new Map(); } },
+    needsLoading: (p) => { const n = find(p); return !!n && n._loaded === false && !!n._tree_id; },
+    loadSubTreeOnDemand: async (p) => { const n = find(p); await loadObj(n._tree_id); for (const [name, blob] of Object.entries(subtrees[n._tree_id])) n.children[name] = { type: 'file', blob_id: blob, size: 10 }; n._loaded = true; delete n._tree_id; },
+    listFolder: (p) => Object.entries(find(p).children).map(([name, c]) => ({ name, type: c.type })),
+    getFile: async (folder, name) => { const f = find(folder).children[name]; await loadObj(f.blob_id); return JSON.stringify({ blob: f.blob_id }); },
+  };
+  const out = await readAll(fake, { pool: 8 });
+  assert.equal(Object.keys(out).length, 120, 'the .json and .md files, not the .png');
+  assert.deepEqual(Object.keys(out).slice(0, 2), ['org-0/org-0.json', 'org-0/notes.md'], 'depth-first order');
+  assert.deepEqual(batches, [60, 120], 'one batch for the 60 trees, one for the 120 blobs (the library chunks at 50)');
+  assert.equal(singleLoads, 0, 'every tree and blob came from the prefetch');
+  assert.equal(JSON.parse(out['org-59/org-59.json']).blob, 'blob-59');
+});

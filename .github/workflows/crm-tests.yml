@@ -33,6 +33,8 @@ jobs:
           node crm/vault-app/build.mjs
       - name: CRM tests (node --test)
         run: node --test crm/tests/*.test.mjs
+      - name: CRM drift check (model, schemas, consumers)
+        run: node crm/tools/drift-check.mjs
       - name: Leak scan
         run: |
           node scripts/build.mjs
