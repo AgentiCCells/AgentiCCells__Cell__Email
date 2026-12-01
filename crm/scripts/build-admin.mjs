@@ -3,15 +3,16 @@
 // (plain HTML, no page script, so the site's CSP needs nothing new). Copy <out>/ over Site__Tool__CRM site/ to deploy.
 //
 //   node crm/scripts/build-admin.mjs [--out crm/site-admin] [--tool <Site__Tool__CRM clone>]
-//        [--conductor <Site__Agent__Conductor clone>] [--agents-crm <Site__Agent__CRM clone>] [--offline]
+//        [--conductor <Site__Agent__Conductor clone>] [--agents-crm <Site__Agent__CRM clone>] [--gh] [--offline]
 //
 // Sources, each named on the page with the time it was read:
 // - this repository: crm/team/<agent>/agent.json (crm.agent/1) on every origin/work/crm.* branch, git log and the
 //   Agent: trailers of those branches, team/keys/*.json;
 // - the clones given: their git log and trailers; Site__Agent__Conductor's conductor.crm area (agent.json, decisions/);
 //   Site__Agent__CRM's site/factory/index.json and the agent.json files it lists;
-// - the public GitHub API, unauthenticated, for the last workflow run of each public repository (skipped with --offline
-//   or when it does not answer; the page then says "not read"). No token is read, sent or written.
+// - checks: workflow runs from `gh api` (with --gh, using that session's own access) or else the public GitHub API,
+//   unauthenticated; and for each Pages site, its live /version.json and newest release tag against the head of dev,
+//   which needs no API at all. Skipped with --offline. No token is read into this script, sent by it or written.
 // Session links are left out (SHOW_SESSIONS) until Dinis says yes for this site.
 // By cl-1.crm.admin-dev@SovereignWebsite.dinis, 1 Dec 2026. Apache-2.0.
 import { execFileSync } from 'node:child_process';
@@ -87,18 +88,59 @@ export function agentCard(j, source, extra = {}) {
 
 const ago = (iso, now) => (iso ? (now - Date.parse(iso)) / 86400000 : Infinity);
 
-async function lastRun(repo, offline) {
-  if (offline) return { state: 'not read', why: 'built offline' };
+// Workflow runs for a repository, newest first, from the first source that answers:
+// 1. `gh api` when --gh is given and gh is installed (it uses whatever access that session already has; nothing is
+//    read into this script, written or printed); 2. the public GitHub API, unauthenticated. null when neither answers.
+async function workflowRuns(repo, { offline, useGh }) {
+  if (offline) return { runs: null, why: 'built offline' };
+  const shape = (list, via) => ({ via, runs: list.map((x) => ({ workflow: x.name, branch: x.head_branch, commit: (x.head_sha || '').slice(0, 7), state: x.conclusion || x.status, time: x.updated_at, url: x.html_url })) });
+  if (useGh) {
+    try {
+      const out = execFileSync('gh', ['api', `repos/${repo}/actions/runs?per_page=40`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 15000 });
+      return shape(JSON.parse(out).workflow_runs || [], 'gh api');
+    } catch {}
+  }
   try {
-    const r = await fetch(`https://api.github.com/repos/${repo}/actions/runs?per_page=5`, { headers: { accept: 'application/vnd.github+json', 'user-agent': 'crm-admin-build' }, signal: AbortSignal.timeout(6000) });
-    if (!r.ok) return { state: 'not read', why: `GitHub API answered ${r.status}` };
-    const runs = (await r.json()).workflow_runs || [];
-    if (!runs.length) return { state: 'no runs' };
-    return { runs: runs.slice(0, 3).map((x) => ({ workflow: x.name, branch: x.head_branch, commit: (x.head_sha || '').slice(0, 7), state: x.conclusion || x.status, time: x.updated_at, url: x.html_url })) };
-  } catch (e) { return { state: 'not read', why: 'GitHub API did not answer' }; }
+    const r = await fetch(`https://api.github.com/repos/${repo}/actions/runs?per_page=40`, { headers: { accept: 'application/vnd.github+json', 'user-agent': 'crm-admin-build' }, signal: AbortSignal.timeout(6000) });
+    if (r.ok) return shape((await r.json()).workflow_runs || [], 'public GitHub API');
+    return { runs: null, why: `GitHub API answered ${r.status}` };
+  } catch { return { runs: null, why: 'GitHub API did not answer' }; }
 }
 
-export async function buildAdmin({ out = join(ROOT, 'crm/site-admin'), tool, conductor, agentsCrm, offline = false, now = Date.now() } = {}) {
+// Deploy evidence that needs no API: the live site's /version.json (its version, commit and run) and the newest release
+// tag (pages.yml tags each commit it deployed), compared with the head of dev.
+export function deployState({ live, tag, head, headTime, now }) {
+  if (!live && !tag) return null;
+  const deployed = live?.commit || tag?.commit || null;
+  const atHead = deployed && head && head.startsWith(deployed.slice(0, 7));
+  const minutes = headTime ? (now - Date.parse(headTime)) / 60000 : Infinity;
+  const state = atHead ? 'live at the head of dev' : minutes < 15 ? 'deploying the latest push' : 'the latest push is not live (its checks may have failed)';
+  return { state, version: live?.version || tag?.name || null, commit: deployed ? deployed.slice(0, 7) : null, run: live?.run || null, built: live?.built_at || null };
+}
+
+async function liveVersion(host, offline) {
+  if (offline || !host) return null;
+  try { const r = await fetch(`https://${host}/version.json`, { signal: AbortSignal.timeout(6000) }); return r.ok ? await r.json() : null; } catch { return null; }
+}
+function lastTag(repo, offline) {
+  if (offline) return null;
+  const out = git(ROOT, 'ls-remote', '--tags', `https://github.com/${repo}.git`, 'v*');
+  const tags = out.split('\n').filter(Boolean).map((l) => { const [commit, ref] = l.split('\t'); return { commit, name: ref.replace('refs/tags/', '') }; })
+    .filter((t) => /^v\d+\.\d+\.\d+$/.test(t.name));
+  const n = (t) => t.name.slice(1).split('.').map(Number);
+  tags.sort((a, b) => { const x = n(a), y = n(b); return x[0] - y[0] || x[1] - y[1] || x[2] - y[2]; });
+  return tags.pop() || null;
+}
+
+// The checks for one branch: its newest runs (one per workflow) and, for a Pages site, whether dev is live.
+export function checksFor(all, branch, deploy) {
+  const runs = [];
+  for (const r of all.runs || []) if (r.branch === branch && !runs.some((x) => x.workflow === r.workflow)) runs.push(r);
+  if (!runs.length && !deploy) return all.runs ? { state: 'no workflow runs on this branch' } : { state: 'not read', why: `${all.why}; no live version.json or release tag either` };
+  return { via: runs.length ? all.via : null, runs: runs.slice(0, 3), deploy: deploy || null, why: runs.length ? null : all.why || null };
+}
+
+export async function buildAdmin({ out = join(ROOT, 'crm/site-admin'), tool, conductor, agentsCrm, offline = false, useGh = false, now = Date.now() } = {}) {
   const read = new Date(now).toISOString().slice(0, 16) + 'Z';
   const emailHead = git(ROOT, 'rev-parse', '--short', 'HEAD');
   const branches = git(ROOT, 'for-each-ref', '--format=%(refname:short)', 'refs/remotes/origin/work/crm.*').split('\n').filter(Boolean);
@@ -170,7 +212,7 @@ export async function buildAdmin({ out = join(ROOT, 'crm/site-admin'), tool, con
   // Repositories wired to the CRM.
   const repos = [];
   const emailRepo = 'AgentiCCells/AgentiCCells__Cell__Email';
-  const emailRun = await lastRun(emailRepo, offline);
+  const emailRuns = await workflowRuns(emailRepo, { offline, useGh });
   const purposes = { 'work/crm.dev.a': 'the CRM source: model, site, scripts, tests, notes (conductor.crm merges here)', 'work/crm.vault-app': 'helper: the CRM vault as an app', 'work/crm.llm': 'helper: the Ask panel and models', 'work/crm.onboarding': 'helper: onboarding and invites', 'work/crm.admin-dev': 'helper: this admin section and the join guide' };
   for (const b of branches) {
     const name = b.replace('origin/', '');
@@ -179,11 +221,18 @@ export async function buildAdmin({ out = join(ROOT, 'crm/site-admin'), tool, con
     const main = name === 'work/crm.dev.a';
     const range = main ? b : `origin/work/crm.dev.a..${b}`;
     const ahead = main ? null : Number(git(ROOT, 'rev-list', '--count', range) || 0);
-    repos.push({ repo: emailRepo, branch: name, purpose: purposes[name] || 'CRM work branch', visibility: 'public', last, ahead, pushers: pushers(ROOT, range), active: ago(last?.time, now) <= ACTIVE_DAYS, ci: emailRun, source: `git, read ${read}` });
+    repos.push({ repo: emailRepo, branch: name, purpose: purposes[name] || 'CRM work branch', visibility: 'public', last, ahead, pushers: pushers(ROOT, range), active: ago(last?.time, now) <= ACTIVE_DAYS, ci: checksFor(emailRuns, name, null), source: `git, read ${read}` });
   }
-  for (const [cwd, repo, purpose] of [[tool, 'SovereignWebsite/Site__Tool__CRM', 'the live site, crm.tool.sovereignweb.site (Pages from dev)'], [conductor, 'SovereignWebsite/Site__Agent__Conductor', "conductor.crm's area: state, decisions, team"], [agentsCrm, 'SovereignWebsite/Site__Agent__CRM', "account C's CRM agents and the explainers (crm.agents.sovereignweb.site)"]]) {
+  for (const [cwd, repo, purpose, host] of [[tool, 'SovereignWebsite/Site__Tool__CRM', 'the live site, crm.tool.sovereignweb.site (Pages from dev)', 'crm.tool.sovereignweb.site'], [conductor, 'SovereignWebsite/Site__Agent__Conductor', "conductor.crm's area: state, decisions, team", 'conductor.agents.sovereignweb.site'], [agentsCrm, 'SovereignWebsite/Site__Agent__CRM', "account C's CRM agents and the explainers (crm.agents.sovereignweb.site)", 'crm.agents.sovereignweb.site']]) {
     const last = cwd ? commits(cwd, 'HEAD', 1)[0] : null;
-    repos.push({ repo, branch: 'dev', purpose, visibility: 'public', last, pushers: cwd ? pushers(cwd, 'HEAD') : [], active: ago(last?.time, now) <= ACTIVE_DAYS, ci: cwd ? await lastRun(repo, offline) : { state: 'not read', why: 'no clone given' }, source: cwd ? `git, read ${read}` : 'not read' });
+    const head = cwd ? git(cwd, 'rev-parse', 'HEAD') : null;
+    // A stale clone gives a wrong page: compare it with the remote's dev and say so, here and on the page.
+    const remote = !cwd || offline ? null : (git(ROOT, 'ls-remote', `https://github.com/${repo}.git`, 'refs/heads/dev').split('\t')[0] || null);
+    const behind = Boolean(remote && head && remote !== head);
+    if (behind) console.warn(`warning: the ${repo} clone (${head.slice(0, 7)}) is not at origin dev (${remote.slice(0, 7)}): pull it and build again`);
+    const deploy = deployState({ live: await liveVersion(host, offline), tag: lastTag(repo, offline), head, headTime: last?.time, now });
+    const ci = checksFor(await workflowRuns(repo, { offline, useGh }), 'dev', deploy);
+    repos.push({ repo, branch: 'dev', purpose, host, visibility: 'public', last, pushers: cwd ? pushers(cwd, 'HEAD') : [], active: ago(last?.time, now) <= ACTIVE_DAYS, ci, source: cwd ? `git, read ${read}${behind ? `; the clone was behind origin dev (${remote.slice(0, 7)})` : ''}` : 'not read' });
   }
 
   const team = { schema: 'crm.admin.team/1', read, from: `AgentiCCells__Cell__Email ${emailHead}`, sessions_shown: SHOW_SESSIONS, agents: [...agents.values()].sort((a, b) => (a.account || 'z').localeCompare(b.account || 'z') || a.name.localeCompare(b.name)) };
@@ -202,6 +251,6 @@ export async function buildAdmin({ out = join(ROOT, 'crm/site-admin'), tool, con
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const a = process.argv.slice(2); const opt = (k) => { const i = a.indexOf(k); return i >= 0 ? a[i + 1] : undefined; };
-  buildAdmin({ out: opt('--out'), tool: opt('--tool'), conductor: opt('--conductor'), agentsCrm: opt('--agents-crm'), offline: a.includes('--offline') })
+  buildAdmin({ out: opt('--out'), tool: opt('--tool'), conductor: opt('--conductor'), agentsCrm: opt('--agents-crm'), offline: a.includes('--offline'), useGh: a.includes('--gh') })
     .then((r) => console.log(`built ${r.out}: ${r.agents} agents, ${r.repos} repositories, ${r.open} open decisions`));
 }

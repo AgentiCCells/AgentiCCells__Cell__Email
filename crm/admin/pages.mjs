@@ -132,8 +132,12 @@ ${Object.entries(groups).map(([acc, list]) => `<h2>${esc(label(acc))}: ${list.le
 
 function runText(ci) {
   if (!ci) return 'not read';
-  if (ci.runs) return `<ul>${ci.runs.map((r) => `<li><a href="${esc(r.url)}">${esc(r.workflow)}</a> on ${esc(r.branch)} <code>${esc(r.commit)}</code>: <strong>${esc(r.state)}</strong>, ${when(r.time)}</li>`).join('')}</ul>`;
-  return `${esc(ci.state)}${ci.why ? ` (${esc(ci.why)})` : ''}`;
+  const parts = [];
+  if (ci.deploy) parts.push(`<li>Site: <strong>${esc(ci.deploy.state)}</strong>${ci.deploy.version ? `, ${esc(ci.deploy.version)}` : ''}${ci.deploy.commit ? ` <code>${esc(ci.deploy.commit)}</code>` : ''}${ci.deploy.built ? `, built ${when(ci.deploy.built)}` : ''}${ci.deploy.run ? ` (<a href="${esc(ci.deploy.run)}">run</a>)` : ''}</li>`);
+  for (const r of ci.runs || []) parts.push(`<li><a href="${esc(r.url)}">${esc(r.workflow)}</a> <code>${esc(r.commit)}</code>: <strong>${esc(r.state)}</strong>, ${when(r.time)}</li>`);
+  if (!parts.length) return `${esc(ci.state || 'not read')}${ci.why ? ` (${esc(ci.why)})` : ''}`;
+  const note = ci.why && !(ci.runs || []).length ? `<li>Workflow runs not read (${esc(ci.why)})</li>` : '';
+  return `<ul>${parts.join('')}${note}</ul>${ci.via ? `<small>Runs read with ${esc(ci.via)}.</small>` : ''}`;
 }
 
 function reposPage({ repos }) {
