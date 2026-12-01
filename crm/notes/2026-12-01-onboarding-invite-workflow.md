@@ -35,18 +35,18 @@ Why the key check in step 4 matters: the public key is safe to send, but whoever
 
 ## 2. The invite messages (drafts; a person sends them)
 
-Placeholders in braces; the inviter fills them, and none go into the repository. The invite link: `https://crm.tool.sovereignweb.site/app/#/me?invite={case id}&by={inviter first name}` (short, no secret; the fragment never reaches a server). With it, the page names the inviter.
+Placeholders in braces; the inviter fills them, and none go into the repository. Every message that asks the person to act ends with one line, "Open: <short page link>", pointing at the exact page, with nothing after the # but the route (cl-1.crm.design, crm-ux-036, principle p-link-every-ask, from Dinis's word of 1 Dec, about 16:35 UTC). The invite link is `https://crm.tool.sovereignweb.site/app/#/me?by={inviter first name}`: the `?by=` names the inviter on the page and is the one exception, pending cl-1.crm.design's answer. It carries no secret and no case id.
 
 ### 2.1 Invite, WhatsApp
 
 > Hi {first name}, I'd like to give you access to our CRM vault "{vault name}". It takes about two minutes, and nothing secret is sent here. Do all of this on the phone or tablet you will use the CRM on.
 >
-> 1. Open this: {invite link}
+> 1. Open the link below.
 > 2. Type your name and tap Log in. If it offers Face ID, Touch ID or Windows Hello, say yes.
 > 3. Tap "Copy QR code" and paste the QR picture here in our chat.
-> 4. I'll send you a QR picture back. Press on it and Copy (or save it to Photos), then paste it, or Choose the picture, on the same page. Your vault opens.
+> 4. I'll send you a QR picture back. Press on it and Copy, then paste it on the same page, in the same browser. Your vault opens.
 >
-> Use the same browser both times: your key lives only in that browser. Any trouble, just reply here.
+> Open: https://crm.tool.sovereignweb.site/app/#/me?by={inviter first name}
 
 ### 2.2 Invite, email
 
@@ -56,20 +56,24 @@ Placeholders in braces; the inviter fills them, and none go into the repository.
 >
 > I'd like to give you access to our CRM vault "{vault name}". It takes about two minutes and no password or secret is sent by email. Please do every step on the one device you will use the CRM on: what I send back opens only in the browser you use now.
 >
-> 1. Open this: {invite link}
+> 1. Open the link below.
 > 2. Type your name and press Log in. If your device offers a passkey (Touch ID, Face ID, Windows Hello), accept it: it locks your key to you.
 > 3. Press "Copy QR code" and paste the QR picture into a reply to this email.
-> 4. I'll reply with a QR picture. Copy it (or save it), then paste or drop it on the same page. Your vault opens.
+> 4. I'll reply with a QR picture. Copy it (or save it), then paste or drop it on the same page, in the same browser. Your vault opens.
 >
-> How we handle contacts in the CRM: https://crm.tool.sovereignweb.site/rules/
+> How we handle contacts: https://crm.tool.sovereignweb.site/rules/
 >
 > {inviter's name}
+>
+> Open: https://crm.tool.sovereignweb.site/app/#/me?by={inviter first name}
 
 ### 2.3 The QR going back, WhatsApp
 
-Send the QR picture, with this line:
+Send the QR picture, with this text:
 
-> Here's your vault. Press on the picture and Copy, then open https://crm.tool.sovereignweb.site/app/#/me in the same browser as before and paste it there. Only your browser can open it, and it expires in 7 days.
+> Here's your vault. Press on the picture and Copy, then paste it on the CRM page in the same browser as before. Only your browser can open it, and it expires in 7 days.
+>
+> Open: https://crm.tool.sovereignweb.site/app/#/me
 
 ### 2.4 The QR going back, email
 
@@ -77,7 +81,9 @@ Attach the QR picture:
 
 > Subject: Re: Your access to the CRM vault "{vault name}"
 >
-> Your vault is in the attached QR picture. Copy it or save it, then open https://crm.tool.sovereignweb.site/app/#/me in the same browser as before and paste or drop it there. Only your browser can open it, and it expires in 7 days.
+> Your vault is in the attached QR picture. Copy it or save it, then paste or drop it on the CRM page in the same browser as before. Only your browser can open it, and it expires in 7 days.
+>
+> Open: https://crm.tool.sovereignweb.site/app/#/me
 
 ## 3. Where people get stuck (log)
 
