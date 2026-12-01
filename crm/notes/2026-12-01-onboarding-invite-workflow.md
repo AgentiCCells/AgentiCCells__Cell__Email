@@ -35,10 +35,10 @@ The invite link: `https://crm.tool.sovereignweb.site/app/#/me?invite={case id}&b
 
 > Hi {first name}, I'd like to give you access to our CRM vault "{vault name}". It takes about two minutes, and nothing secret is sent here.
 >
-> 1. On the phone or laptop you'll use for the CRM, open {invite link}
-> 2. Type your name and tap Log in. If it offers Face ID, Touch ID or Windows Hello, say yes.
+> 1. Open this link on the phone you'll use for the CRM: {invite link}
+> 2. Type your name and tap Log in. If it offers Face ID, Touch ID or Windows Hello, say yes. (If it says it could not copy the picture, ignore that.)
 > 3. Tap "Send on WhatsApp" and press send: it sends me your public key, which is fine to share.
-> 4. I'll send you a link back. Tap it in the same browser and the vault appears.
+> 4. I'll send back a link made for that phone's browser. Tap it on the same phone and the vault appears.
 >
 > Please use the same browser both times: your key lives only in that browser. Any trouble, just reply here.
 
@@ -75,6 +75,17 @@ The link is what `seal-for.mjs --link` prints (or, later, the Share button). Add
 > Here is your vault: {hand-over link}
 >
 > Open it in the same browser as before. Only your browser can open it, and it expires in 7 days. If the link does not open, the QR picture attached does the same on the You page ("Paste QR code" or choose the picture). Once "{vault name}" shows, press "Tell {inviter} it worked".
+
+## 2.5 Where people get stuck (log)
+
+From cl-1.crm.sherpa's cold walk 01 (CRM v0.1.82, WhatsApp invitee on an iPhone, 1 Dec 2026; report in SovereignWebsite/Site__Agents__Sherpa, walks/2026-12-01__cold-walk-01). Passed to cl-1.conductor.crm to fix; the WhatsApp draft above works around (1) and says what happens next.
+
+1. Straight after Log in, an automatic copy fails on iPhone and shows "This browser could not copy the picture" before the person has tapped anything.
+2. "Start here" in the home page's top bar goes to the GitHub site-owner page, not the invite path.
+3. The Today invite button is cut off on phones.
+4. "Open your vault" asks invitees for vault keys and tokens.
+5. The paste error is developer text.
+6. Step 1 does not say what happens next. Suggested line under Send on WhatsApp: "Dinis sends back a QR code made for this browser. Open this page again on the same phone and drop it in step 2."
 
 ## 3. One-tap additions proposed for the CRM (cl-1.conductor.crm builds)
 
