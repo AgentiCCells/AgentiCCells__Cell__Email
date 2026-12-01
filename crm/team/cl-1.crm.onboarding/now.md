@@ -15,6 +15,7 @@ Updated 1 Dec 2026, 17:53 UTC (session clock). Hand-over: a new session reads th
 - Brief for a member's own agent (in the session scratchpad only; Dinis to paste).
 
 ## Next
+- The canonical page records are on Site__Tool__CRM dev (650a416): me v1.8 sits over admin-dev (5)'s v1.7 there. This branch's me.json still numbers that entry v1.7 and lacks dev's v1.7; take dev's me.json as the base before any further me edit.
 - Land check: welcome v1.2 (1e2021e) by the conductor.
 - When Dinis sends a key QR picture: decode (jsQR), check (pki parseKeyCode, checkBundle), open a case via pm, ask cl-1.maestro to seal, get the sealed QR text back, draw it here and give Dinis the picture in this session.
 - Follow design's member fixes (crm-ux-037 to 040) with admin-dev (3).
