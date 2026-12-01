@@ -1,0 +1,515 @@
+From 2e363b9f4b03be4fa16a5dc5b21a7f6bffcdc371 Mon Sep 17 00:00:00 2001
+From: "cl-1.crm.admin-dev" <cl-1.crm.admin-dev@sovereignwebsite.dinis>
+Date: Tue, 1 Dec 2026 15:25:15 +0000
+Subject: [PATCH] crm/site: You is QR-only, sharing and pasting pictures, never
+ key or link text
+
+Dinis Cruz, 1 Dec 2026, about 15:00 UTC: "Hand-overs and keys move as QR
+pictures only. Never give a person a long link or code text." This uses
+cl-1.crm.design's final words, as relayed by cl-1.conductor.crm.
+
+Step 2, send it:
+- On a phone or tablet: "Share my QR code" (the share sheet with the PNG).
+  Where the share sheet takes no files: "Save the picture", then "Then attach it
+  in WhatsApp to <by>".
+- On a desktop: "Copy the QR picture", then "Save the picture".
+- No wa.me or mailto button, no Copy as text, no key box.
+
+Step 3, open what comes back:
+- "Press on <by>'s QR picture and Copy, then paste it here."
+- "Paste the QR picture" first, with "Or save it to Photos and Choose the
+  picture" beside it. The order on phones waits on cl-1.crm.onboarding's word on
+  Dinis's iPad paste.
+- A drop zone.
+- "That is not a QR picture from <by>. ..." and "That picture did not paste.
+  Save it to Photos, then Choose the picture."
+- A pasted code is still read silently, never offered.
+
+Elsewhere:
+- Your vaults, empty: "None yet: share your QR code (step 2), then paste the one
+  <by> sends back (step 3)."
+- #/me?open= stays only as a hidden fallback until 2 Dec 2026, marked for
+  removal; its failure asks for the picture again and never says link.
+
+Tests:
+- browser-qr-only.cjs (new): cl-1.crm.sherpa's six-point rule check, and fails
+  if any key, link or code text is shown or held in a box, on a desktop and a
+  touch device, before and after sending.
+- invite and coldwalk follow the new flow.
+- foryou, keys, send, zip, outbox and handover read the key from me.js, not
+  from a box.
+
+Checks on dev 3adad87 with the patches before this one:
+- unit 140/140, drift check and leak scan OK;
+- 19 browser tests pass (the ones that need agent or vault keys were not run
+  here);
+- axe finds nothing on You (invited, light and dark);
+- tools/check.sh passed with the built app in site/app/.
+
+Agent: cl-1.crm.admin-dev@SovereignWebsite.dinis
+Claude-Session: https://claude.ai/code/session_018yvwtPMBkyBSH4AbpovyV4
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ crm/notes/admin-dev-log.md     |  1 +
+ crm/site/app.js                | 82 ++++++++++++++++++----------------
+ crm/site/style.css             |  7 +++
+ crm/tests/browser-coldwalk.cjs | 18 ++++----
+ crm/tests/browser-foryou.cjs   |  4 +-
+ crm/tests/browser-handover.cjs |  2 +-
+ crm/tests/browser-invite.cjs   | 27 +++++------
+ crm/tests/browser-keys.cjs     |  4 +-
+ crm/tests/browser-outbox.cjs   |  2 +-
+ crm/tests/browser-qr-only.cjs  | 80 +++++++++++++++++++++++++++++++++
+ crm/tests/browser-send.cjs     |  2 +-
+ crm/tests/browser-zip.cjs      |  8 ++--
+ 12 files changed, 167 insertions(+), 70 deletions(-)
+ create mode 100644 crm/tests/browser-qr-only.cjs
+
+diff --git a/crm/notes/admin-dev-log.md b/crm/notes/admin-dev-log.md
+index 94389f9..9d0afbb 100644
+--- a/crm/notes/admin-dev-log.md
++++ b/crm/notes/admin-dev-log.md
+@@ -41,3 +41,4 @@
+ - 2026-12-01 15:15 UTC (date -u): CI red (CRM tests, browser-coldwalk at 320 px: 328 wide) found and fixed. It passed here because the CI runner falls back to DejaVu Sans, a wider font: with it, QA's footer button "Something wrong? Copy a problem report" (300 px, and buttons are nowrap) plus its 8 px margin made every page 328 px wide. The same font also widened Hot (a long select option), Import (its form) and a company page (a list item). Fix: the report button wraps, and on narrow screens buttons wrap and no control or list item is wider than its column. browser-coldwalk now also walks 14 pages and You at 320 px with DejaVu Sans; it fails without the fix (328 to 381 px) and passes with it. I could not read the CI run itself (Site__Tool__CRM's API is outside this session's access), so the cause was found by matching the 328 px exactly.
+ - 2026-12-01 15:02 UTC (date -u): org-task0046, agent views on the admin pages (Dinis, 1 Dec 2026: "every page on the CRM should have both a human and an agent view"). Beside each page build-admin writes index.json, a crm.view/1 (cl-1.crm.ontologist's shape; vault null, not confidential), and index.md; each page links both with rel=alternate and names them in its footer. Pages drawn from data (admin, team, map, repos, the articles list) carry the same objects they render from; text pages (how, join, each article) carry their words as Markdown, made from their HTML (crm/admin/views.mjs). Markdown escapes < outside code. The guide (cl-1.crm.librarian's page) gets its views too, read from site/guide/; its rel=alternate link is the librarian's to add. Checked with tools/check.sh with the output in site/, built from a worktree at origin/dev (a build from my clone listed my unpushed commit, and the link check refused it: the ahead warning's case).
+ - 2026-12-01 15:05 UTC (date -u): the app's agent views with cl-1.crm.ontologist's pageView (de233e9): #/<page>?view=agent shows crm.view/1 as JSON, ?view=md as Markdown (viewMarkdown), the other query keys as filters; Waiting, Flows and Tasks open as Markdown since they have no human page yet; each human page with a view ends with "For agents: this page as JSON or Markdown". who for Waiting is the viewer's name, their person id if the vault has one by that name, and their first name for waits. Shown in the page only. New browser-agent-view.cjs.
++- 2026-12-01 15:25 UTC (date -u): You page QR-first, under Dinis's rule (about 15:00 UTC: hand-overs and keys move as QR pictures only; never a long link or code text), in cl-1.crm.design's final words relayed by cl-1.conductor.crm. Step 2: Share my QR code (touch, with the share sheet), else Save the picture and "Then attach it in WhatsApp"; desktop: Copy the QR picture, Save the picture; no wa.me or mailto, no Copy as text, no key box. Step 3: "Press on <by>'s QR picture and Copy, then paste it here", Paste the QR picture first and Choose the picture beside it (the order on phones waits on cl-1.crm.onboarding's confirmation of Dinis's iPad paste), drop anywhere; the picture messages. #/me?open= stays as a hidden fallback until 2 Dec 2026 (marked to remove); its failure no longer speaks of links. New browser-qr-only.cjs (the sherpa's six points and no key or link text shown, desktop and touch); tests that read the key box now read the key from me.js.
+diff --git a/crm/site/app.js b/crm/site/app.js
+index 318e466..c912585 100644
+--- a/crm/site/app.js
++++ b/crm/site/app.js
+@@ -571,7 +571,7 @@ async function mePage() {
+   <p class="muted small">${(await ME.passkeyAvailable()) ? 'This device can use a passkey.' : 'This device has no passkey: the key is tied to this browser only.'}</p>
+   ${OPEN_LINK}`;
+   const k = await ME.myKey(), list = await ME.vaults(), ja = JUST_ADDED; JUST_ADDED = null;
+-  const inv = inviteContext(), keyMsg = `My public key for the CRM${inv?.invite ? ' (' + inv.invite + ')' : ''}, from ${myName() || 'me'}. It is safe to share: only a code sealed to it can open anything.\n\n${k.text}`;
++  const inv = inviteContext();
+   const worked = ja && inv?.by ? `It worked: ${ja.vaults.map((v) => v.name).join(', ')} opened in my browser${inv.invite ? ' (' + inv.invite + ')' : ''}. Thank you.` : '';
+   const added = ja ? `<section class="added" role="status"><h2>${ja.vaults.map((v) => esc(v.name)).join(', ')} added</h2>
+     <p>${ja.vaults.length > 1 ? 'They were' : 'It was'} sealed to this browser and signed by ${esc(ja.from)}. It is kept here, locked to this browser's key.${ja.token ? ' An access token came with it and is kept too.' : ''}</p>
+@@ -579,30 +579,27 @@ async function mePage() {
+     ${ja.failed?.length ? `<p class="warn">Not opened: ${ja.failed.map((f) => esc(f)).join('; ')}.</p>` : ''}
+     ${ja.pv ? `<p class="small pv-sync">${esc(ja.pv)}</p>` : ''}
+     ${worked ? `<p class="small">Tell ${esc(inv.by)} it worked: <a href="${esc(waLink('', worked))}" target="_blank" rel="noopener noreferrer">on WhatsApp</a> · <a href="${esc(mailLink('', 'It worked', worked))}">by email</a></p>` : ''}</section>` : '';
++  // Keys and hand-overs move as QR pictures only (Dinis Cruz, 1 Dec 2026, about 15:00 UTC: "It should all be done using QR
++  // codes ... we should never give a user a link like that"). Step 2 shares the picture; step 3 takes the picture back.
++  // No key text, link or code is shown or offered (cl-1.crm.design's words; cl-1.crm.sherpa's QR-only rule check).
++  const by = esc(inv?.by || 'Dinis'), touch = isTouch(), share = touch && canSharePng();
+   const handover = `<div class="handover">
+     <section class="give">
+-      <h2>Step 2 of 3: send your key to ${esc(inv?.by || 'Dinis')}</h2>
+-      <p>Send your key to ${esc(inv?.by || 'Dinis')} on WhatsApp or by email. It is public: only a sealed code made for this browser can open anything.</p>
++      <h2>Step 2 of 3: send it to ${by}</h2>
++      <p>Your QR code is public: only a QR picture made for this browser can open anything.</p>
+       <img src="${k.qr}" alt="QR code of this browser's public key" class="qr">
+-      <p class="send-key"><a class="button" href="${esc(waLink(inv?.wa, keyMsg))}" target="_blank" rel="noopener noreferrer">Send on WhatsApp</a> <a class="button quiet" href="${esc(mailLink(inv?.mail, 'My CRM key' + (inv?.invite ? ' (' + inv.invite + ')' : ''), keyMsg))}">Send by email</a></p>
+-      ${inv?.wa ? '' : `<p class="small wa-note">WhatsApp opens: choose ${esc(inv?.by || 'Dinis')} and press send.</p>`}
+-      <p class="small device-note"><strong>Do this on the device you will use the CRM on:</strong> ${esc(inv?.by || 'Dinis')} sends back a link that opens only in this browser.</p>
+-      <p><button type="button" id="copyqr">Copy QR image</button> <button type="button" id="copykey" class="quiet">Copy as text</button></p>
++      <p class="send-key">${share ? '<button type="button" id="shareqr" class="big">Share my QR code</button>'
++        : touch ? `<button type="button" id="saveqr" class="big">Save the picture</button></p><p class="small">Then attach it in WhatsApp to ${by}.`
++        : '<button type="button" id="copyqr" class="big">Copy the QR picture</button> <button type="button" id="saveqr" class="quiet">Save the picture</button>'}</p>
++      <p class="small device-note"><strong>Do this on the device you will use the CRM on:</strong> ${by} sends back a QR picture that opens only in this browser.</p>
+       <p id="copy-status" class="muted small" role="status"></p>
+-      <textarea id="mykey" rows="2" readonly spellcheck="false" aria-label="Your public key as text">${esc(k.text)}</textarea>
+     </section>
+     <section class="take">
+       <h2>Step 3 of 3: open what comes back</h2>
+-      <p class="sent-state">${keySent() ? `Waiting for ${esc(inv?.by || 'Dinis')}. This can take a few hours; you can close this page.` : `When ${esc(inv?.by || 'Dinis')} sends your link back, tap it on this phone, or come back here and paste it.`}</p>
+-      <details class="step3"${keySent() ? ' open' : ''}><summary>${keySent() ? 'Paste the link or code' : 'I already have it: paste the link or code'}</summary>
+-      <p>Tap the link ${esc(inv?.by || 'Dinis')} sent you, on this phone. It opens your vault here.</p>
+-      <form id="receive" class="open" autocomplete="off"><label class="small">Or paste it here <textarea id="rc-text" rows="2" spellcheck="false"></textarea></label><button type="submit" class="small">Open it</button></form>
+-      <details class="other-ways"><summary>Other ways: a QR picture or a zip</summary>
+-      <div id="drop" class="drop" tabindex="0" role="button" aria-label="Drop or tap to choose the QR picture you were sent, or several, or a zip">Drop or tap to choose the QR picture<br><span class="small muted">several pictures or a zip for more than one vault</span></div>
+-      <p><button type="button" id="pasteqr">Paste QR code</button> <label class="small">Choose the picture <input id="qrfile" type="file" accept="image/*,.zip,application/zip,.txt,text/plain" multiple></label></p>
+-      <p class="muted small">On an iPad or a phone, save the picture from WhatsApp to Photos, then Choose the picture.</p>
+-      </details>
+-      </details>
++      <p class="sent-state">${keySent() ? `Waiting for ${by}. This can take a few hours; you can close this page.` : `When ${by} sends your QR picture back, paste it here.`}</p>
++      <p>Press on ${by}'s QR picture and Copy, then paste it here.</p>
++      <p class="take-qr"><button type="button" id="pasteqr" class="big">Paste the QR picture</button> <label class="button quiet choose-qr">Or save it to Photos and Choose the picture<input id="qrfile" class="vh" type="file" accept="image/*,.zip,application/zip" multiple></label></p>
++      <div id="drop" class="drop" tabindex="0" role="button" aria-label="Drop the QR picture here, or tap to choose it">Or drop the picture here</div>
+       <p id="rc-status" class="muted" role="status"></p>
+     </section>
+   </div>`;
+@@ -611,7 +608,7 @@ async function mePage() {
+   <p class="muted small">This browser's key: <code>${esc(k.fp)}</code>. ${ME.hasPasskey() ? 'Locked with a passkey.' : 'No passkey on this device: the key is tied to this browser.'} Its private half never leaves this browser.</p>
+   ${list.length ? '' : stepper(keySent() ? 3 : 2, inv?.by || 'Dinis') + handover}
+   <h2>Your vaults</h2>
+-  <ul class="list vaults">${list.map((v) => `<li><strong>${esc(v.name)}</strong> <span class="muted small">${esc(v.id)} · added ${esc(v.added)}</span> <button type="button" class="small" data-openv="${esc(v.id)}">Open</button> <button type="button" class="small quiet" data-vaultapp="${esc(v.id)}" title="Open this vault in the SG/Send vault app, in a new tab">Open in the vault app ↗</button> <button type="button" class="small quiet" data-forgetv="${esc(v.id)}">Forget</button></li>`).join('') || `<li class="muted">None yet: send your key (step 2), then open the link ${esc(inv?.by || 'Dinis')} sends back (step 3).</li>`}</ul>
++  <ul class="list vaults">${list.map((v) => `<li><strong>${esc(v.name)}</strong> <span class="muted small">${esc(v.id)} · added ${esc(v.added)}</span> <button type="button" class="small" data-openv="${esc(v.id)}">Open</button> <button type="button" class="small quiet" data-vaultapp="${esc(v.id)}" title="Open this vault in the SG/Send vault app, in a new tab">Open in the vault app ↗</button> <button type="button" class="small quiet" data-forgetv="${esc(v.id)}">Forget</button></li>`).join('') || `<li class="muted">None yet: share your QR code (step 2), then paste the one ${esc(inv?.by || 'Dinis')} sends back (step 3).</li>`}</ul>
+   ${await personalSection(list, !!inv?.by || !!inv?.invite)}
+   <p><a class="button" href="#/open#create">Start a personal CRM vault</a> <span class="muted small">for your own contacts, only yours</span></p>
+   ${list.length ? `<details class="add"><summary>Add another vault (from someone else)</summary>${handover}</details>` : ''}
+@@ -783,21 +780,35 @@ async function qrFromPicture(file) {
+   return t;
+ }
+ 
+-// The paste box's messages lead with the link, as the person was sent one (cl-1.crm.sherpa walk 03; cl-1.crm.design's words).
++// Step 3's messages are about the picture, as only pictures move now (cl-1.crm.design's words, 1 Dec 2026).
+ const inviter = () => inviteContext()?.by || 'Dinis';
+-const EMPTY_CODE = () => `Paste the link ${inviter()} sent you first.`;
+-const NOT_A_CODE = () => `That is not a link or code from ${inviter()}. Copy the whole link from their message and paste it again.`;
++const NOT_A_CODE = () => `That is not a QR picture from ${inviter()}. Copy the picture itself (press on it in WhatsApp, then Copy) and paste again.`;
++const NO_PASTE = 'That picture did not paste. Save it to Photos, then Choose the picture.';
++// A phone or tablet (touch first) shares the picture; a desktop copies it. canSharePng: the share sheet takes a PNG file.
++const isTouch = () => matchMedia('(pointer: coarse)').matches;
++const canSharePng = () => { try { return !!navigator.canShare?.({ files: [new File([new Uint8Array(1)], 'qr.png', { type: 'image/png' })] }); } catch { return false; } };
++// The QR picture as a PNG with a white margin, twice the size, for sharing, copying and saving.
++async function qrPng() {
++  const [head, data] = $('img.qr').src.split(','), type = (head.match(/data:([^;]+)/) || [])[1] || 'image/gif';
++  const bin = atob(data), bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
++  return new Promise((ok, no) => { const img = new Image(); img.onload = () => { const m = 48, c = document.createElement('canvas'); c.width = img.width * 2 + 2 * m; c.height = img.height * 2 + 2 * m; const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, m, m, img.width * 2, img.height * 2); c.toBlob((b) => (b ? ok(b) : no(new Error('no image'))), 'image/png'); }; img.onerror = () => no(new Error('no image')); img.src = URL.createObjectURL(new Blob([bytes], { type })); });
++}
++const markSent = () => { try { localStorage.setItem(SENT_KEY, '1'); } catch {} setTimeout(route, 300); };
+ 
+ function wireActions() {
+-  document.querySelectorAll('.send-key a').forEach((a) => a.addEventListener('click', () => { try { localStorage.setItem(SENT_KEY, '1'); } catch {} setTimeout(route, 300); }));
+   wireBoard();
+   $('#login')?.addEventListener('submit', async (ev) => { ev.preventDefault(); const n = $('#li-name').value.trim(); if (!n) return; setMyName(n); showName(); $('#form-error').textContent = 'Making this browser\'s key (a few seconds)…'; try { await ME.logIn(n); await route(); } catch (e) { $('#form-error').textContent = 'Not logged in: ' + e.message; } });
+   const copied = (t) => { const el = $('#copy-status'); if (el) el.textContent = t; };
+-  $('#copykey')?.addEventListener('click', async () => { $('#mykey').select(); try { await navigator.clipboard.writeText($('#mykey').value); copied('Key text copied: paste it into WhatsApp.'); } catch { copied('Select the text and copy it.'); } });
++  const qrName = () => `crm-key-${(myName() || 'me').replace(/[^A-Za-z0-9]+/g, '-').slice(0, 40)}.png`;
++  $('#shareqr')?.addEventListener('click', async () => {
++    try { const f = new File([await qrPng()], qrName(), { type: 'image/png' }); await navigator.share({ files: [f], title: 'My CRM QR code' }); copied(''); markSent(); }
++    catch (e) { if (e?.name !== 'AbortError') copied('This phone did not open the share sheet: press and hold the QR code above and choose Share or Save.'); } });
+   $('#copyqr')?.addEventListener('click', async () => {
+-    try { const [head, data] = $('img.qr').src.split(','), type = (head.match(/data:([^;]+)/) || [])[1] || 'image/gif'; const bin = atob(data), bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+-      const png = await new Promise((ok, no) => { const img = new Image(); img.onload = () => { const m = 48, c = document.createElement('canvas'); c.width = img.width * 2 + 2 * m; c.height = img.height * 2 + 2 * m; const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, m, m, img.width * 2, img.height * 2); c.toBlob((b) => (b ? ok(b) : no(new Error('no image'))), 'image/png'); }; img.onerror = () => no(new Error('no image')); img.src = URL.createObjectURL(new Blob([bytes], { type })); }); const blob = png; await navigator.clipboard.write([new ClipboardItem({ [blob.type || 'image/png']: blob })]); copied('QR image copied: paste it into WhatsApp.'); }
+-    catch { copied('Copying pictures does not work in this browser. Press and hold the QR code and choose Copy, or use Copy as text.'); } });
++    try { const blob = await qrPng(); await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); copied(`QR picture copied: paste it into your chat with ${inviter()}.`); markSent(); }
++    catch { copied('Copying pictures does not work in this browser: use Save the picture, then attach it.'); } });
++  $('#saveqr')?.addEventListener('click', async () => {
++    try { const a = document.createElement('a'); a.href = URL.createObjectURL(await qrPng()); a.download = qrName(); document.body.append(a); a.click(); a.remove(); copied(`Saved as ${qrName()}.`); markSent(); }
++    catch { copied('Saving did not work: press and hold the QR code above and choose Save.'); } });
+   // Open one or more codes (sealed messages), then show everything added in one place. items: [{ label, text } | { label, error }].
+   const openCodes = async (items) => { const st = $('#rc-status'), all = [], froms = [], failed = []; let token = false, note = '';
+     st.className = 'muted';
+@@ -815,12 +826,12 @@ function wireActions() {
+     const pv = await syncPersonal({ add: all.map((v) => v.id), token });
+     JUST_ADDED = { vaults: all, from: froms.join(', '), note, token, failed, pv }; route(); };
+   const openCode = (text) => openCodes([{ label: 'the text', text }]);
+-  // A sealed hand-over in the link (#/me?open=...): open it once, then take it out of the address and the history.
++  // A sealed hand-over in the link (#/me?open=...): a hidden fallback for hand-overs sent before the QR-only rule, until
++  // 2 Dec 2026 when they expire. TODO(cl-1.crm.admin-dev): remove after 2 Dec 2026. Never offered; failures speak of pictures.
+   const say = (t) => { const st = $('#rc-status'); st.className = 'warn'; st.textContent = t; };
+   const fromLink = new URLSearchParams((location.hash.split('?')[1]) || '').get('open');
+   if (fromLink && location.hash.startsWith('#/me') && $('#rc-status')) { history.replaceState(null, '', '#/me');
+-    // A link cut short (by WhatsApp, or half-copied) is not a code: say so plainly (cl-1.crm.sherpa, recheck 01).
+-    if (!ME.sealedTo(fromLink.slice(0, 20000))) { const by = inviteContext()?.by || 'Dinis'; say(`This link did not open a vault: it may have been cut short. Ask ${by} for a new link (step 3).`); }
++    if (!ME.sealedTo(fromLink.slice(0, 20000))) say(`That did not open a vault. Ask ${inviter()} to send your QR picture again, then paste it here.`);
+     else openCode(fromLink.slice(0, 20000)); }
+   // Files dropped, chosen or pasted: QR pictures, key texts (.txt) and zips of either, read in the order given.
+   const fromFiles = async (files) => { const st = $('#rc-status'), items = [];
+@@ -836,7 +847,7 @@ function wireActions() {
+       if (/\.(txt|json)$/i.test(name) || /^text\//.test(blob.type)) { items.push({ label: name, text: new TextDecoder().decode(bytes) }); return; }
+       items.push({ label: name, error: 'not a picture, a text file or a zip' }); };
+     for (const f of files) await one(f.name || 'the picture', f);
+-    st.textContent = `Read ${items.length} ${items.length === 1 ? 'code' : 'codes'}…`; await openCodes(items); };
++    st.textContent = `Read ${items.length} ${items.length === 1 ? 'picture' : 'pictures'}…`; await openCodes(items); };
+   // The Paste button: the async clipboard API (Chrome, Edge, Safari, Firefox 127+), from the click itself. Safari shows a
+   // small Paste bubble first. Where the API is missing or refused, the keyboard paste below still works.
+   // Clipboard text goes to the parser only if it looks like a code (as for the keyboard paste); other text is never shown.
+@@ -850,13 +861,8 @@ function wireActions() {
+           if (it.types.includes('text/plain')) { const text = await (await it.getType('text/plain')).text(); if (looksLikeCode(text)) return openCode(text); if (text.trim()) return notCode(); } }
+         if (files.length) return fromFiles(files);
+       } else if (navigator.clipboard?.readText) { const text = await navigator.clipboard.readText(); if (looksLikeCode(text)) return openCode(text); if (text.trim()) return notCode(); }
+-      st.className = 'warn'; st.textContent = 'There is no QR picture or code on the clipboard: copy the picture first (in WhatsApp, press on it and choose Copy).';
+-    } catch (e) { st.className = 'warn'; st.textContent = 'This browser did not let the page read the clipboard: press and hold in the box below and choose Paste, or choose the picture.'; } });
+-  // The paste box: an empty box and text that is not a code each get their own plain message (cl-1.crm.sherpa, cold walk 01).
+-  $('#receive')?.addEventListener('submit', (ev) => { ev.preventDefault(); const t = $('#rc-text').value.trim();
+-    if (!t) return say(EMPTY_CODE());
+-    if (!looksLikeCode(t)) return say(NOT_A_CODE());
+-    openCode(t); });
++      st.className = 'warn'; st.textContent = NOT_A_CODE();
++    } catch (e) { st.className = 'warn'; st.textContent = NO_PASTE; } });
+   $('#qrfile')?.addEventListener('change', (ev) => { const f = [...ev.target.files]; if (f.length) fromFiles(f); ev.target.value = ''; });
+   const drop = $('#drop');
+   if (drop) {
+diff --git a/crm/site/style.css b/crm/site/style.css
+index b9a4770..740e71d 100644
+--- a/crm/site/style.css
++++ b/crm/site/style.css
+@@ -558,3 +558,10 @@ details.step3 > summary { cursor: pointer; font-weight: 600; min-height: 44px; d
+ /* The agent view of a page (org-task0046): its JSON or Markdown, wrapped, as wide as the screen. */
+ pre.agent-view { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; border: 1px solid var(--line); border-radius: 8px; padding: 12px; background: var(--chip); max-width: 100%; box-sizing: border-box; }
+ .agent-view-links { margin-top: 32px; }
++
++/* QR-only hand-over on You (Dinis Cruz, 1 Dec 2026): "Choose the picture" is a label that looks like a quiet button, its
++   file input hidden but focusable through the label; the drop zone is the third way in. */
++label.choose-qr { position: relative; display: inline-flex; align-items: center; min-height: 44px; padding: 6px 12px; border: 1px solid var(--accent); border-radius: 6px; color: var(--accent); cursor: pointer; max-width: 100%; }
++label.choose-qr:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
++.take-qr { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
++.handover .drop { min-height: 120px; }
+diff --git a/crm/tests/browser-coldwalk.cjs b/crm/tests/browser-coldwalk.cjs
+index 074bf78..5363644 100644
+--- a/crm/tests/browser-coldwalk.cjs
++++ b/crm/tests/browser-coldwalk.cjs
+@@ -40,24 +40,26 @@ const check = (ok, what) => { if (!ok) errors.push(what); };
+     await p.waitForSelector('img.qr', { timeout: 30000 }); await p.waitForTimeout(800);
+     const status = ((await p.textContent('#copy-status').catch(() => '')) || '').trim();
+     check(status === '', `${width} You: after Log in the copy status says "${status}"`);
+-    check(/^Do this on the device you will use the CRM on: Dinis sends back a link that opens only in this browser\.$/.test(((await p.textContent('.device-note').catch(() => '')) || '').trim()), `${width} You: the same-device line`);
++    check(/^Do this on the device you will use the CRM on: Dinis sends back a QR picture that opens only in this browser\.$/.test(((await p.textContent('.device-note').catch(() => '')) || '').trim()), `${width} You: the same-device line`);
+     check((await p.$$('.device-note')).length === 1, `${width} You: not exactly one same-device line`);
+     check(!!(await p.$('.open-link a[href="#/open"]')), `${width} You: no quiet link to Open with a vault key`);
+     // A code sealed to another browser's key: a plain reason with both fingerprints (org-task0026).
+     const other = JSON.stringify({ v: 1, kind: 'pki.sgit.ai/qr/sealed/v1', to: 'sha256:0123456789abcdef', code: 'm1.0123456789abcdef.AAAA.AAAA.AAAA' });
+-    // Step 3 is folded until the key is sent (org-task0032): open it to paste.
+-    if (!(await p.$eval('details.step3', (d) => d.open))) await p.click('details.step3 > summary');
+-    await p.fill('#rc-text', other); await p.click('#receive [type=submit]');
++    // Through the hidden #/me?open= fallback (kept until 2 Dec 2026): nothing on the page offers it.
++    await p.goto(BASE + '#/me?open=' + encodeURIComponent(other)); await p.waitForSelector('#rc-status');
+     await p.waitForFunction(() => /Not opened/.test(document.querySelector('#rc-status')?.textContent || ''), null, { timeout: 15000 }).catch(() => {});
+     const why = ((await p.textContent('#rc-status')) || '').trim();
+     check(/^Not opened: This code was made for another browser's key \(sha256:0123456789abcdef\), not this browser's \(sha256:[0-9a-f]{16}\)\./.test(why), `${width} other key: "${why}"`);
+     await wide('You, logged in');
+     if (OUT && width === 320) await p.screenshot({ path: path.join(OUT, 'you-320.png'), fullPage: true });
+ 
+-    await p.fill('#rc-text', ''); await p.click('#receive [type=submit]');
+-    check(/^Paste the link Dinis sent you first\.$/.test(((await p.textContent('#rc-status')) || '').trim()), `${width} paste box: empty input message`);
+-    await p.fill('#rc-text', 'hello, here is the thing'); await p.click('#receive [type=submit]');
+-    check(/^That is not a link or code from Dinis\. Copy the whole link from their message and paste it again\.$/.test(((await p.textContent('#rc-status')) || '').trim()), `${width} paste box: not-a-code message`);
++    // Paste: text that is not from Dinis, and a clipboard the page cannot read, each get their own picture-first message.
++    await p.evaluate(() => Object.defineProperty(navigator.clipboard, 'read', { configurable: true, value: async () => [{ types: ['text/plain'], getType: async () => new Blob(['hello, here is the thing'], { type: 'text/plain' }) }] }));
++    await p.click('#pasteqr'); await p.waitForTimeout(300);
++    check(/^That is not a QR picture from Dinis\. Copy the picture itself \(press on it in WhatsApp, then Copy\) and paste again\.$/.test(((await p.textContent('#rc-status')) || '').trim()), `${width} paste: not-a-picture message "${((await p.textContent('#rc-status')) || '').trim()}"`);
++    await p.evaluate(() => Object.defineProperty(navigator.clipboard, 'read', { configurable: true, value: async () => { throw new Error('denied'); } }));
++    await p.click('#pasteqr'); await p.waitForTimeout(300);
++    check(/^That picture did not paste\. Save it to Photos, then Choose the picture\.$/.test(((await p.textContent('#rc-status')) || '').trim()), `${width} paste: failed-paste message`);
+     await ctx.close();
+   }
+   // The same at 320 px with a wider font, as on CI's runner, where the page falls back to DejaVu Sans: a label that cannot
+diff --git a/crm/tests/browser-foryou.cjs b/crm/tests/browser-foryou.cjs
+index e1ecde5..4bfd74a 100644
+--- a/crm/tests/browser-foryou.cjs
++++ b/crm/tests/browser-foryou.cjs
+@@ -8,8 +8,8 @@ const S = process.argv[2], T = 'http://localhost:8765/';
+   const b = await chromium.launch(); const errs = [];
+   const p = await (await b.newContext({ viewport: { width: 1280, height: 1000 } })).newPage();
+   p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => m.type() === 'error' && !/404/.test(m.text()) && errs.push(m.text())); p.on('dialog', (d) => d.accept());
+-  await p.goto(T + '#/me'); await p.fill('#li-name', 'Test Person'); await p.click('#login button[type=submit]'); await p.waitForSelector('#mykey', { timeout: 60000 });
+-  const tmp = fs.mkdtempSync(path.join(S, 'fy-')); fs.writeFileSync(path.join(tmp, 'key.txt'), await p.inputValue('#mykey'));
++  await p.goto(T + '#/me'); await p.fill('#li-name', 'Test Person'); await p.click('#login button[type=submit]'); await p.waitForSelector('img.qr', { timeout: 60000 });
++  const tmp = fs.mkdtempSync(path.join(S, 'fy-')); fs.writeFileSync(path.join(tmp, 'key.txt'), await p.evaluate(() => import('./me.js').then((m) => m.myKey()).then((k) => k.text)));
+   fs.writeFileSync(path.join(tmp, 'd.json'), JSON.stringify({ v: 1, id: 'test-pick', agent: 'test agent', asked_at: '2026-11-24T17:00:00Z', title: 'Pick a colour and a shape (made up)', why: 'A test of the For you page.',
+     options: ['colour a) Green', 'colour b) Blue', 'shape a) Round', 'shape b) Square'], recommendation: 'colour a, shape a', needed_by: '2026-11-30T18:00:00Z', links: ['https://crm.tool.sovereignweb.site/'] }));
+   console.log(execFileSync('node', ['crm/tools/seal-decision.mjs', '--to', path.join(tmp, 'key.txt'), '--decision', path.join(tmp, 'd.json'), '--sign-key', path.join(S, '.sign.pkcs8'), '--from-bundle', 'crm/team/keys/crm-dev-a-agenticcells.json', '--site', tmp], { encoding: 'utf8' }).trim().replace(tmp, '<tmp>'));
+diff --git a/crm/tests/browser-handover.cjs b/crm/tests/browser-handover.cjs
+index 24d71fc..5ec9d8c 100644
+--- a/crm/tests/browser-handover.cjs
++++ b/crm/tests/browser-handover.cjs
+@@ -11,7 +11,7 @@ const { chromium } = require('playwright'); const fs = require('fs'); const { ex
+   await p.goto(T + '#/me'); await p.fill('#li-name', 'Test Person'); await p.click('#login button[type=submit]'); await p.waitForSelector('#drop', { timeout: 60000 });
+   await p.waitForTimeout(800); console.log('auto copy:', await p.textContent('#copy-status'));
+   await p.screenshot({ path: S + '/shots/16-you-two-halves.png' });
+-  const keyText = await p.inputValue('#mykey'); fs.writeFileSync(S + '/.tp-key.txt', keyText);
++  const keyText = await p.evaluate(() => import('./me.js').then((m) => m.myKey()).then((k) => k.text)); fs.writeFileSync(S + '/.tp-key.txt', keyText);
+   const sealed = execFileSync('node', ['crm/tools/seal-for.mjs', '--to', S + '/.tp-key.txt', '--vault-key-file', S + '/.testcrm-vault', '--sign-key', S + '/.sign.pkcs8', '--from-bundle', 'crm/team/keys/crm-dev-a-agenticcells.json', '--for', 'Test Person', '--vault-name', 'Test CRM', '--qr', S + '/.sealed-qr.png'], { encoding: 'utf8' }).trim();
+   await p.setInputFiles('#qrfile', S + '/.sealed-qr.png');
+   await p.waitForFunction(() => /From|Not opened/.test(document.querySelector('#rc-status').textContent), null, { timeout: 120000 });
+diff --git a/crm/tests/browser-invite.cjs b/crm/tests/browser-invite.cjs
+index 8246d8b..5fc7103 100644
+--- a/crm/tests/browser-invite.cjs
++++ b/crm/tests/browser-invite.cjs
+@@ -32,27 +32,28 @@ const step = async (p) => text(p, 'ol.stepper li[aria-current="step"]');
+ 
+     await p.fill('#li-name', 'Pat Example'); await p.click('#login [type=submit]'); await p.waitForSelector('img.qr', { timeout: 30000 });
+     check(/^2 Send it to Sam Organiser$/.test(await step(p)), `${width} You: stepper at "${await step(p)}"`);
+-    check(await text(p, '.wa-note') === 'WhatsApp opens: choose Sam Organiser and press send.', `${width} You: WhatsApp note "${await text(p, '.wa-note')}"`);
++    // QR-only (Dinis Cruz, 1 Dec 2026): the picture is shared, copied or saved; no WhatsApp text, mail or key text.
++    check(!(await p.$('.wa-note')) && !(await p.$('.send-key a[href^="https://wa.me"], .send-key a[href^="mailto:"]')), `${width} You: a WhatsApp or mail text link is offered`);
++    check(!!(await p.$('#copyqr, #shareqr, #saveqr')), `${width} You: no way to send the QR picture`);
+     check((await p.$$('.device-note')).length === 1, `${width} You: not one same-device line`);
+     check(await text(p, '.take h2') === 'Step 3 of 3: open what comes back', `${width} You: step 3 heading "${await text(p, '.take h2')}"`);
+-    check(/^When Sam Organiser sends your link back/.test(await text(p, '.sent-state')), `${width} You: step 3 before sending "${await text(p, '.sent-state')}"`);
+-    check(await p.$eval('details.step3', (d) => !d.open).catch(() => false), `${width} You: step 3 is not quiet before sending`);
+-    check(/None yet: send your key \(step 2\), then open the link Sam Organiser sends back \(step 3\)\./.test(await text(p, 'main')), `${width} You: empty vaults line`);
+-    // "Paste the link or code" once (the fold), the box says "Or paste it here" (walk 03, crm-ux-026).
+-    check((await text(p, 'main')).split('aste the link or code').length - 1 === 1, `${width} You: "paste the link or code" is not said once`);
+-    check(/^Or paste it here/.test(await text(p, '#receive label')), `${width} You: the box label is "${await text(p, '#receive label')}"`);
++    check(/^When Sam Organiser sends your QR picture back, paste it here\.$/.test(await text(p, '.sent-state')), `${width} You: step 3 before sending "${await text(p, '.sent-state')}"`);
++    check(await text(p, '#pasteqr') === 'Paste the QR picture' && /Choose the picture/.test(await text(p, 'label.choose-qr')), `${width} You: step 3 buttons`);
++    check(/None yet: share your QR code \(step 2\), then paste the one Sam Organiser sends back \(step 3\)\./.test(await text(p, 'main')), `${width} You: empty vaults line`);
+     await wide('You, key made');
+ 
+-    await p.click('.send-key a.button:not(.quiet)'); await p.waitForTimeout(800);
+-    check(/^3 Open what comes back$/.test(await step(p)), `${width} after Send: stepper at "${await step(p)}"`);
+-    check(/^Waiting for Sam Organiser\. This can take a few hours; you can close this page\.$/.test(await text(p, '.sent-state')), `${width} after Send: "${await text(p, '.sent-state')}"`);
+-    check(await p.$eval('details.step3', (d) => d.open).catch(() => false), `${width} after Send: step 3 is not open`);
+-    check(await p.$eval('details.other-ways', (d) => !d.open).catch(() => false), `${width} after Send: the other ways are not folded`);
++    const dl = p.waitForEvent('download', { timeout: 10000 }).catch(() => null);
++    const saving = true;
++    await p.click('#saveqr'); await p.waitForTimeout(800);
++    if (saving) check(/\.png$/.test((await dl)?.suggestedFilename() || ''), `${width} Save the picture: no PNG`);
++    check(/^3 Open what comes back$/.test(await step(p)), `${width} after sending: stepper at "${await step(p)}"`);
++    check(/^Waiting for Sam Organiser\. This can take a few hours; you can close this page\.$/.test(await text(p, '.sent-state')), `${width} after sending: "${await text(p, '.sent-state')}"`);
+ 
+     await p.goto(BASE + '#/today'); await p.waitForSelector('h1');
+     await p.goto(BASE + '#/me?open=m1.0123456789ab'); await p.waitForSelector('#rc-status');
+     await p.waitForFunction(() => (document.querySelector('#rc-status')?.textContent || '').length > 0, null, { timeout: 10000 }).catch(() => {});
+-    check(/^This link did not open a vault: it may have been cut short\. Ask Sam Organiser for a new link \(step 3\)\.$/.test(await text(p, '#rc-status')), `${width} cut-short link: "${await text(p, '#rc-status')}"`);
++    // The #/me?open= fallback (until 2 Dec 2026) never speaks of links: a failure asks for the picture again.
++    check(/^That did not open a vault\. Ask Sam Organiser to send your QR picture again, then paste it here\.$/.test(await text(p, '#rc-status')), `${width} fallback: "${await text(p, '#rc-status')}"`);
+ 
+     const other = JSON.stringify({ v: 1, kind: 'pki.sgit.ai/qr/sealed/v1', to: 'sha256:0123456789abcdef', code: 'm1.0123456789abcdef.AAAA.AAAA.AAAA' });
+     await p.goto(BASE + '#/today'); await p.waitForSelector('h1');
+diff --git a/crm/tests/browser-keys.cjs b/crm/tests/browser-keys.cjs
+index f71ccea..561020a 100644
+--- a/crm/tests/browser-keys.cjs
++++ b/crm/tests/browser-keys.cjs
+@@ -6,8 +6,8 @@ const { chromium } = require('playwright'); const fs = require('fs'); const S =
+ (async () => {
+   const b = await chromium.launch(); const T = 'http://localhost:8765/', errs = [];
+   const page = async () => { const ctx = await b.newContext({ viewport: { width: 1280, height: 1000 } }); const p = await ctx.newPage(); p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => m.type() === 'error' && !/404/.test(m.text()) && errs.push(m.text())); p.on('dialog', (d) => d.accept()); return p; };
+-  const login = async (p, name) => { await p.goto(T + '#/me'); await p.fill('#li-name', name); await p.click('#login button[type=submit]'); await p.waitForSelector('#mykey', { timeout: 60000 }); };
+-  const them = await page(); await login(them, 'Test Contact'); const theirKey = await them.inputValue('#mykey');
++  const login = async (p, name) => { await p.goto(T + '#/me'); await p.fill('#li-name', name); await p.click('#login button[type=submit]'); await p.waitForSelector('img.qr', { timeout: 60000 }); };
++  const them = await page(); await login(them, 'Test Contact'); const theirKey = await them.evaluate(() => import('./me.js').then((m) => m.myKey()).then((k) => k.text));
+   const theirQr = await them.getAttribute('img.qr', 'src');
+   const me = await page(); await login(me, 'Test Verifier');
+   await me.goto(T + '#/board'); await me.waitForSelector('table a[href^="#/company/"]'); await me.click('table a[href^="#/company/"]');
+diff --git a/crm/tests/browser-outbox.cjs b/crm/tests/browser-outbox.cjs
+index 302bbe5..6eef033 100644
+--- a/crm/tests/browser-outbox.cjs
++++ b/crm/tests/browser-outbox.cjs
+@@ -6,7 +6,7 @@ const { chromium } = require('playwright'); const S = process.argv[2];
+   const b = await chromium.launch(); const T = 'http://localhost:8765/', errs = [];
+   const p = await (await b.newContext({ viewport: { width: 1280, height: 1000 } })).newPage();
+   p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => m.type() === 'error' && !/404/.test(m.text()) && errs.push(m.text())); p.on('dialog', (d) => d.accept());
+-  await p.goto(T + '#/me'); await p.fill('#li-name', 'Owner A'); await p.click('#login button[type=submit]'); await p.waitForSelector('#mykey', { timeout: 60000 });
++  await p.goto(T + '#/me'); await p.fill('#li-name', 'Owner A'); await p.click('#login button[type=submit]'); await p.waitForSelector('img.qr', { timeout: 60000 });
+   await p.goto(T + '#/board'); await p.waitForSelector('table a[href^="#/company/"]'); await p.click('table a[href^="#/company/"]');
+   await p.waitForSelector('#write-email', { state: 'attached' }); await p.evaluate(() => { document.querySelector('details:has(#write-email)').open = true; });
+   await p.fill('#e-subject', 'About the book'); await p.fill('#e-text', 'Hi,\n\nA short note about the book.\n');
+diff --git a/crm/tests/browser-qr-only.cjs b/crm/tests/browser-qr-only.cjs
+new file mode 100644
+index 0000000..0bb813f
+--- /dev/null
++++ b/crm/tests/browser-qr-only.cjs
+@@ -0,0 +1,80 @@
++// Browser check of Dinis's QR-only rule on You (1 Dec 2026, about 15:00 UTC: "Hand-overs and keys move as QR pictures
++// only. Never give a person a long link or code text."), with cl-1.crm.sherpa's six-point rule check as the list
++// (walks/2026-12-01__rule-check-qr-only-v0.1.112): (1) no WhatsApp text send; (2) no Copy as text and no visible key box;
++// (3) no "sends back a link"; (4) no link-first step 3 and no #/me?open= offered; (5) no broken-link message; (6) no "open
++// the link that comes back". And the general rule: no key, link or code text is shown to a person, before or after
++// sending, on a desktop (Copy the QR picture, Save the picture) or a touch device (Share my QR code, or Save the picture).
++//   node crm/tests/browser-qr-only.cjs   (built site at http://localhost:8765)
++// By cl-1.crm.admin-dev@SovereignWebsite.dinis, 1 Dec 2026. Apache-2.0.
++const { chromium } = require('playwright');
++const BASE = 'http://localhost:8765/';
++const errors = [];
++const check = (ok, what) => { if (!ok) errors.push(what); };
++
++// What key, link or code text looks like: a PEM key, the sealed-code kinds, a sealed code, the open link, raw JSON keys.
++const LEAK = [/BEGIN [A-Z ]*KEY/, /pki\.sgit\.ai\/qr/, /\bm1\.[0-9a-f]{8,}/, /#\/me\?open=/, /"kind"\s*:/, /"encrypt"\s*:/, /[A-Za-z0-9+/]{60,}={0,2}/];
++const WORDS = [/Copy as text/i, /sends back a link/i, /open the link/i, /cut short/i, /paste the link/i, /link or code/i];
++
++async function visibleProblems(p) {
++  const shown = await p.evaluate(() => {
++    const vis = (e) => { const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none'; };
++    const text = document.querySelector('main').innerText;
++    const fields = [...document.querySelectorAll('main textarea, main input:not([type=file]):not([type=radio]):not([type=checkbox])')].filter(vis).map((e) => e.value);
++    const hrefs = [...document.querySelectorAll('main a[href]')].filter(vis).map((a) => a.getAttribute('href'));
++    return { text, fields, hrefs };
++  });
++  const out = [];
++  for (const re of LEAK) { if (re.test(shown.text)) out.push(`shows key or link text (${re})`); if (shown.fields.some((v) => re.test(v))) out.push(`a box holds key or link text (${re})`); }
++  for (const re of WORDS) if (re.test(shown.text)) out.push(`says "${shown.text.match(re)[0]}"`);
++  for (const h of shown.hrefs) if (/^https:\/\/wa\.me\/.*\?text=|^mailto:.*body=/.test(h) && /key|BEGIN|m1\./i.test(decodeURIComponent(h))) out.push(`a link sends the key as text: ${h.slice(0, 40)}`);
++  if (shown.hrefs.some((h) => /[?&]open=/.test(h))) out.push('a link offers #/me?open=');
++  return out;
++}
++
++(async () => {
++  const b = await chromium.launch();
++  for (const [name, opts] of [['desktop 1440', { viewport: { width: 1440, height: 900 } }], ['touch 390', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }]]) {
++    const ctx = await b.newContext({ ...opts, acceptDownloads: true });
++    const p = await ctx.newPage();
++    p.on('pageerror', (e) => errors.push(`${name}: page error ${e.message}`));
++    const where = async (label) => { for (const x of await visibleProblems(p)) errors.push(`${name} ${label}: ${x}`); };
++
++    await p.goto(BASE + '#/me?invite=demo-0001&by=Sam%20Organiser'); await p.waitForSelector('#li-name');
++    await where('before the key');
++    await p.fill('#li-name', 'Pat Example'); await p.click('#login [type=submit]'); await p.waitForSelector('img.qr', { timeout: 30000 });
++    await where('key made');
++    const touch = name.startsWith('touch');
++    if (touch) {
++      const share = await p.$('#shareqr'), save = await p.$('#saveqr');
++      check(!!(share || save) && !(await p.$('#copyqr')), `${name}: step 2 is not Share my QR code or Save the picture`);
++      if (share) check((await share.textContent()).trim() === 'Share my QR code', `${name}: share button says "${(await share.textContent()).trim()}"`);
++      else check(/Then attach it in WhatsApp to Sam Organiser\./.test(await p.textContent('.give')), `${name}: no "Then attach it in WhatsApp" line`);
++    } else {
++      check((await p.textContent('#copyqr')).trim() === 'Copy the QR picture' && (await p.textContent('#saveqr')).trim() === 'Save the picture' && !(await p.$('#shareqr')), `${name}: step 2 is not Copy the QR picture then Save the picture`);
++    }
++    check(!(await p.$('#copykey, #mykey, #rc-text, #receive')), `${name}: a key text box or paste box is on the page`);
++    check((await p.textContent('#pasteqr')).trim() === 'Paste the QR picture', `${name}: step 3's first button`);
++    check(/^Press on Sam Organiser's QR picture and Copy, then paste it here\.$/.test((await p.textContent('.take p:nth-of-type(2)')).trim()), `${name}: step 3's line`);
++
++    // Send: Save the picture gives a PNG; then step 3 waits, still with no text to copy.
++    const dl = p.waitForEvent('download', { timeout: 10000 }).catch(() => null);
++    await p.click('#saveqr');
++    const file = await dl;
++    check(/^crm-key-Pat-Example\.png$/.test(file?.suggestedFilename() || ''), `${name}: Save the picture gave "${file?.suggestedFilename()}"`);
++    await p.waitForTimeout(600);
++    check(/^Waiting for Sam Organiser\./.test((await p.textContent('.sent-state')).trim()), `${name}: not waiting after sending`);
++    await where('after sending');
++
++    // A failed fallback link says nothing about links.
++    await p.goto(BASE + '#/today'); await p.waitForSelector('h1');
++    await p.goto(BASE + '#/me?open=m1.0123456789ab'); await p.waitForSelector('#rc-status');
++    await p.waitForFunction(() => (document.querySelector('#rc-status')?.textContent || '').length > 0, null, { timeout: 10000 }).catch(() => {});
++    check(!/link/i.test(await p.textContent('#rc-status')), `${name}: the fallback's message speaks of a link`);
++    check(!/open=/.test(await p.evaluate(() => location.href)), `${name}: the open= code stays in the address`);
++    await where('after the fallback');
++    await ctx.close();
++  }
++  await b.close();
++  console.log('errors:', JSON.stringify(errors));
++  process.exit(errors.length ? 1 : 0);
++})().catch((e) => { console.error(e); process.exit(1); });
+diff --git a/crm/tests/browser-send.cjs b/crm/tests/browser-send.cjs
+index dfdda0a..5911d0d 100644
+--- a/crm/tests/browser-send.cjs
++++ b/crm/tests/browser-send.cjs
+@@ -10,7 +10,7 @@ const S = process.argv[2], pub = JSON.parse(fs.readFileSync(process.argv[3], 'ut
+   await ctx.route('https://dev.send.sgraph.ai/**', async (r) => { posted = r.request().postDataJSON(); await r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true}' }); });
+   const p = await ctx.newPage(); p.on('pageerror', (x) => errs.push(x.message)); p.on('console', (m) => m.type() === 'error' && !/404/.test(m.text()) && errs.push(m.text()));
+   await p.goto('http://localhost:8765/send/'); await p.waitForSelector('#who'); await p.waitForTimeout(300); console.log('before login:', (await p.textContent('#who')).trim());
+-  await p.goto('http://localhost:8765/#/me'); await p.waitForSelector('#login'); await p.fill('#li-name', 'Test Person'); await p.click('#login button[type=submit]'); await p.waitForSelector('#mykey', { timeout: 60000 });
++  await p.goto('http://localhost:8765/#/me'); await p.waitForSelector('#login'); await p.fill('#li-name', 'Test Person'); await p.click('#login button[type=submit]'); await p.waitForSelector('img.qr', { timeout: 60000 });
+   await p.goto('http://localhost:8765/send/'); await p.waitForSelector('#form:not([hidden])'); console.log('after login:', await p.textContent('#who'));
+   await p.selectOption('#kind', 'feature'); await p.fill('#text', 'Test request: a vault switcher in the top bar.'); await p.click('#send');
+   await p.waitForFunction(() => /Sent|Not sent/.test(document.querySelector('#status').textContent)); console.log('status:', await p.textContent('#status'));
+diff --git a/crm/tests/browser-zip.cjs b/crm/tests/browser-zip.cjs
+index bbd477e..9f297d0 100644
+--- a/crm/tests/browser-zip.cjs
++++ b/crm/tests/browser-zip.cjs
+@@ -9,7 +9,7 @@ const S = process.argv[2], T = 'http://localhost:8765/', TMP = fs.mkdtempSync(pa
+   await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: 'http://localhost:8765' });
+   const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => m.type() === 'error' && !/404/.test(m.text()) && errs.push(m.text())); p.on('dialog', (d) => d.accept());
+   await p.goto(T + '#/me'); await p.fill('#li-name', 'Test Person'); await p.click('#login button[type=submit]'); await p.waitForSelector('#drop', { timeout: 60000 });
+-  fs.writeFileSync(path.join(TMP, 'key.txt'), await p.inputValue('#mykey'));
++  fs.writeFileSync(path.join(TMP, 'key.txt'), await p.evaluate(() => import('./me.js').then((m) => m.myKey()).then((k) => k.text)));
+   const seal = (vault, name, png) => execFileSync('node', ['crm/tools/seal-for.mjs', '--to', path.join(TMP, 'key.txt'), '--vault-key-file', path.join(S, vault), '--sign-key', path.join(S, '.sign.pkcs8'), '--from-bundle', 'crm/team/keys/crm-dev-a-agenticcells.json', '--for', 'Test Person', '--vault-name', name, '--qr', path.join(TMP, png)], { cwd: path.join(__dirname, '../..') });
+   seal('.testcrm-vault', 'Test CRM', 'one.png'); seal('.crm-vault', 'Demo CRM', 'two.png');
+   execFileSync('python3', ['-c', 'import sys,zipfile\nz=zipfile.ZipFile(sys.argv[1],"w",zipfile.ZIP_DEFLATED)\nfor f in sys.argv[2:]: z.write(f, "codes/"+f.split("/")[-1])\nz.close()', path.join(TMP, 'codes.zip'), path.join(TMP, 'one.png'), path.join(TMP, 'two.png')]);
+@@ -22,12 +22,12 @@ const S = process.argv[2], T = 'http://localhost:8765/', TMP = fs.mkdtempSync(pa
+   await p.evaluate(async (b64) => { const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); await navigator.clipboard.write([new ClipboardItem({ 'image/png': new Blob([u], { type: 'image/png' }) })]); }, png);
+   await p.click('details.add summary'); await p.click('#pasteqr'); await p.waitForFunction(() => document.querySelector('section.added') && /Test CRM added/.test(document.querySelector('section.added h2').textContent), null, { timeout: 120000 }).catch(() => {});
+   console.log('paste:', ((await p.textContent('section.added h2').catch(() => '')) || (await p.textContent('#rc-status'))).trim());
+-  // A picture pasted into the text box (press and hold, Paste on an iPad) goes through as a picture.
++  // A picture pasted on the page (press and hold, Paste on an iPad) goes through as a picture.
+   await p.click('details.add summary').catch(() => {}); await p.evaluate(async (b64) => { const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+-    const dt = new DataTransfer(); dt.items.add(new File([u], 'image.png', { type: 'image/png' })); const ta = document.querySelector('#rc-text'); ta.focus();
++    const dt = new DataTransfer(); dt.items.add(new File([u], 'image.png', { type: 'image/png' })); const ta = document.querySelector('#drop'); ta.focus();
+     ta.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); document.querySelector('section.added')?.remove(); }, fs.readFileSync(path.join(TMP, 'two.png')).toString('base64'));
+   await p.waitForSelector('section.added', { timeout: 120000 }).catch(() => {});
+-  console.log('paste in the box:', ((await p.textContent('section.added h2').catch(() => '')) || (await p.textContent('#rc-status'))).trim());
++  console.log('paste on the page:', ((await p.textContent('section.added h2').catch(() => '')) || (await p.textContent('#rc-status'))).trim());
+   // A zip inside a zip is refused (security.b review 036, M2).
+   execFileSync('python3', ['-c', 'import sys,zipfile\nz=zipfile.ZipFile(sys.argv[1],"w")\nz.write(sys.argv[2],"inner.zip")\nz.close()', path.join(TMP, 'nested.zip'), path.join(TMP, 'codes.zip')]);
+   await p.setInputFiles('#qrfile', path.join(TMP, 'nested.zip')); await p.waitForFunction(() => /Not opened/.test(document.querySelector('#rc-status')?.textContent || ''), null, { timeout: 30000 }).catch(() => {});
+-- 
+2.43.0
+
