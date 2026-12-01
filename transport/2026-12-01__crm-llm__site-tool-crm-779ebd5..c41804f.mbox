@@ -1,0 +1,91 @@
+From c41804f0ab719945c7bfe8e7d8627de006243ae9 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 1 Dec 2026 23:17:27 +0000
+Subject: [PATCH] crm/site: the agent's open_page offers only the person's own
+ menu
+
+Since walk 16 a member's menu has no Hot list and has People only under More, while open_page
+still offered every menu section with an agent view. The site now passes the person's own menu
+(menuNow: the pages shown and those under More) to the agent, and open_page offers only those
+that have an agent view, so it never proposes a page the person's menu leaves out. Without a
+menu it falls back to the sections as before.
+
+browser-ask-agent.cjs: a new check that the pages offered to the model are all on the menu the
+person sees (38 checks).
+
+Agent: cl-1.crm.llm@SovereignWebsite.dinis
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_018yvwtQjzEc7noVCkppc6Bw
+---
+ crm/notes/llm-log.md            | 1 +
+ crm/site/app.js                 | 4 +++-
+ crm/site/ask.js                 | 6 ++++--
+ crm/tests/browser-ask-agent.cjs | 4 ++++
+ 4 files changed, 12 insertions(+), 3 deletions(-)
+
+diff --git a/crm/notes/llm-log.md b/crm/notes/llm-log.md
+index acd9df2..31b2e96 100644
+--- a/crm/notes/llm-log.md
++++ b/crm/notes/llm-log.md
+@@ -29,3 +29,4 @@
+ - 2026-12-01 (clock): propose_ux_change follows the model's crm.ux/1 (9f64664, cl-1.crm.ontologist and cl-1.crm.design): with the model passed in, the proposal is made by uxProposal, updated_by is the person who confirms, proposed_by is cl-1.crm.llm@SovereignWebsite.dinis. The tool's own checkUx stays as a fallback. Not yet wired into a page.
+ - 2026-12-01 (clock): UX proposals say features in cl-1.crm.design's words ("Adds: Ask. Hides: Import."); a test shows one proposal can add and hide at once, with the full list in the file.
+ - 2026-12-01 (clock): propose_ux_change tells the agent the model's own designs, themes and densities (so they follow cl-1.crm.ontologist's patch AN, design's names at 20:39 UTC).
++- 2026-12-01 (clock): open_page offers only the pages on the person's own menu (the site's menuNow: shown and under More), after walk 16 took the Hot list off a member's menu. browser-ask-agent.cjs now 38 checks.
+diff --git a/crm/site/app.js b/crm/site/app.js
+index e1d5899..e5b9d79 100644
+--- a/crm/site/app.js
++++ b/crm/site/app.js
+@@ -1783,7 +1783,9 @@ function agentPageText() {
+   // One field per line, so the agent's cap (capText, by rows and characters) trims rows, never the whole page.
+   return JSON.stringify(askView(), null, 1);
+ }
+-const ASK = mountAsk({ getView: askView, agent: { getVault: () => V, getNow: () => NOW, getMe: () => me(), getPageText: agentPageText } });
++const ASK = mountAsk({ getView: askView, agent: { getVault: () => V, getNow: () => NOW, getMe: () => me(), getPageText: agentPageText,
++  // The person's own menu (shown and under More): open_page offers only these.
++  getPages: () => { try { const m = menuNow(); return [...m.items, ...m.more]; } catch { return null; } } } });
+ 
+ // One draft, read only: who it is to, the subject and the text, and how it would be sent.
+ function draftPage(person) {
+diff --git a/crm/site/ask.js b/crm/site/ask.js
+index 1f7fed8..42b4a0b 100644
+--- a/crm/site/ask.js
++++ b/crm/site/ask.js
+@@ -57,7 +57,9 @@ export function fillForm(p, doc = globalThis.document) {
+ }
+ 
+ export const GREET = 'Say hello to me in one or two sentences, and name the one or two things in this CRM that most need me today. Use crm_summary first.';
+-export function siteAgent({ provider, getVault, getNow, getMe = () => '', getPageText, getView }) {
++// getPages (optional): () => the pages on the person's own menu, [{ id, title }], shown or under More. open_page offers only
++// those (and only ones with an agent view), so the agent never proposes a page the person's menu leaves out.
++export function siteAgent({ provider, getVault, getNow, getMe = () => '', getPageText, getView, getPages = null }) {
+   const build = () => {
+     const v = getVault();
+     if (!v) return [];
+@@ -67,7 +69,7 @@ export function siteAgent({ provider, getVault, getNow, getMe = () => '', getPag
+       ...TOOLS.makeBrowserTools({ getPageText, hide, cap }),
+       ...TOOLS.makeTaskTools({ v, crm: CRM, owner, by: `${owner || 'The person'} via cl-1.crm.llm browser agent`, hide, now: getNow }),
+       // Pages it may propose to open: the menu's sections that have an agent view (the others are forms or empty).
+-      ...TOOLS.makeNavTools({ pages: CRM.SECTIONS.filter((x) => CRM.VIEW_PAGES.includes(x.id)), filterKeys: { board: CRM.BOARD_FILTERS }, getVault }),
++      ...TOOLS.makeNavTools({ pages: ((getPages && getPages()) || CRM.SECTIONS).filter((x) => CRM.VIEW_PAGES.includes(x.id)), filterKeys: { board: CRM.BOARD_FILTERS }, getVault }),
+       ...TOOLS.makeFormTools({ forms: formsForModel(), present: (id) => formOnPage(id), hide }),
+     ];
+   };
+diff --git a/crm/tests/browser-ask-agent.cjs b/crm/tests/browser-ask-agent.cjs
+index e5c0865..49e91fb 100644
+--- a/crm/tests/browser-ask-agent.cjs
++++ b/crm/tests/browser-ask-agent.cjs
+@@ -68,6 +68,10 @@ const SCRIPT = [
+     const sent = JSON.stringify(await p.evaluate(() => window.__prompts));
+     check(tag, 'page_view gave the board\'s agent view (crm.view/1 as Markdown)', /## Lead board|## Board/.test(sent) && /\| [a-z_]+ \|/.test(sent));
+     check(tag, 'the tool protocol went to the model', /Reply with exactly one JSON object/.test(sent));
++    // open_page offers only the pages on this person's own menu (shown or under More) that have an agent view.
++    const menuIds = await p.$$eval('header.bar nav a[href^="#/"]', (as) => [...new Set(as.map((a) => a.getAttribute('href').slice(2)).filter((x) => x !== 'me'))]);
++    const offered = ((sent.match(/page: string \(one of: ([a-z, -]+), or company\)/) || [])[1] || '').split(', ').filter(Boolean);
++    check(tag, 'open_page offers only the person\'s own menu pages', offered.length > 0 && offered.every((x) => menuIds.includes(x)) && !offered.includes('hot'));
+     // A proposal: shown in words; Confirm only offers text to copy.
+     await p.check('#ask-agent');
+     await p.fill('#ask-q', 'Put tidying the stages on the board'); await p.click('#ask-go');
+-- 
+2.43.0
+
