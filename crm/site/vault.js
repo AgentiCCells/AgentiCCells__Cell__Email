@@ -36,23 +36,56 @@ export async function openVault(key) {
 }
 
 const TEXT = /\.(json|md)$/;
+// Run fn over items, `pool` at a time; resolves when all are done.
+async function inPool(items, pool, fn) {
+  let next = 0;
+  async function worker() { while (next < items.length) { const i = next++; await fn(items[i], i); } }
+  await Promise.all(Array.from({ length: Math.max(1, Math.min(pool, items.length)) }, worker));
+}
 // Every .json and .md file in the vault, as { 'path/in/vault': text }. Stops at `limit` files.
-export async function readAll(vault, { limit = 20000, onProgress } = {}) {
-  const out = {}, dec = new TextDecoder();
-  let n = 0;
-  async function walk(path) {
-    if (vault.needsLoading(path)) await vault.loadSubTreeOnDemand(path);
-    for (const e of vault.listFolder(path) || []) {
-      const child = (path === '/' ? '' : path) + '/' + e.name;
-      if (e.type === 'folder') { await walk(child); continue; }
-      if (!TEXT.test(e.name)) continue;
-      if (++n > limit) throw new Error(`more than ${limit} files: open a smaller vault`);
-      const bytes = await vault.getFile(path, e.name);
-      out[child.slice(1)] = typeof bytes === 'string' ? bytes : dec.decode(bytes);
-      if (onProgress && n % 25 === 0) onProgress(n);
-    }
+// Fast (org-task0034, QA-005 by cl-1.crm.qa: reading one object at a time took 35 to 40 s for m330f3fd): the folders load a
+// level at a time and the files are read `pool` at a time. Where the pinned vault library (v0.2.3) offers it, each level's
+// trees and then all the file blobs are first fetched with its object store's batchLoad (50 objects a request), which fills
+// the library's in-memory cache of immutable objects, so loadSubTreeOnDemand and getFile are served from it. Without it,
+// the same reads go one object a request, pooled. The map's order is the depth-first walk's, as before.
+// By cl-1.crm.vault-app@SovereignWebsite.dinis, 1 Dec 2026.
+export async function readAll(vault, { limit = 20000, onProgress, pool = 12 } = {}) {
+  const dec = new TextDecoder();
+  const store = vault._objectStore && typeof vault._objectStore.batchLoad === 'function' ? vault._objectStore : null;
+  const node = (path) => { try { return typeof vault._findNode === 'function' ? vault._findNode(path) : null; } catch { return null; } };
+  const prefetch = async (ids) => { if (store && ids.length) { try { await store.batchLoad(ids); } catch { /* the reads below fetch them one by one */ } } };
+  const childPath = (path, name) => (path === '/' ? '' : path) + '/' + name;
+  const folders = (path) => (vault.listFolder(path) || []).filter((e) => e.type === 'folder').map((e) => childPath(path, e.name));
+  // 1. folders, a level at a time
+  let level = ['/'];
+  while (level.length) {
+    const toLoad = level.filter((p) => vault.needsLoading(p));
+    await prefetch(toLoad.map((p) => node(p)?._tree_id).filter(Boolean));
+    await inPool(toLoad, pool, (p) => vault.loadSubTreeOnDemand(p));
+    level = level.flatMap(folders);
   }
-  await walk('/');
+  // 2. the files, depth first
+  const want = [];
+  (function walk(path) {
+    for (const e of vault.listFolder(path) || []) {
+      const child = childPath(path, e.name);
+      if (e.type === 'folder') { walk(child); continue; }
+      if (!TEXT.test(e.name)) continue;
+      if (want.length >= limit) throw new Error(`more than ${limit} files: open a smaller vault`);
+      want.push({ folder: path, name: e.name, key: child.slice(1) });
+    }
+  })('/');
+  // 3. their blobs (large ones are left to getFile's own path), then the reads
+  await prefetch(want.map((w) => node(w.folder)?.children?.[w.name]).filter((f) => f && f.blob_id && (f.size || 0) <= 4 * 1024 * 1024).map((f) => f.blob_id));
+  const texts = new Array(want.length);
+  let done = 0;
+  await inPool(want, pool, async (w, i) => {
+    const bytes = await vault.getFile(w.folder, w.name);
+    texts[i] = typeof bytes === 'string' ? bytes : dec.decode(bytes);
+    if (onProgress && ++done % 25 === 0) onProgress(done);
+  });
+  const out = {};
+  want.forEach((w, i) => { out[w.key] = texts[i]; });
   return out;
 }
 
