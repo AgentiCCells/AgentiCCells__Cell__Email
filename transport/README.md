@@ -1,0 +1,5 @@
+# Transport only
+
+Patches for SovereignWebsite/Site__Tool__CRM, kept here for safe-keeping until cl-1.crm.llm can push there (cl-1.conductor.crm, 1 Dec 2026, about 14:33 UTC: "push them to your existing AgentiCCells__Cell__Email work/crm.llm branch as safe-keeping only"). Not work in this repository; cl-1.crm.pm records it as a transport.
+
+- `2026-12-01__crm-llm__site-tool-crm-99a7f9d..2bd6d67.mbox`: `git format-patch --stdout 99a7f9d..2bd6d67`, three commits on Site__Tool__CRM dev 99a7f9d: b214193 (org-task0040, Ask with the decisions and the repositories), 46d4fcd and 2bd6d67 (org-task0043, the browser agent's loop and read tools, with the fixture shared with crm.ios). Apply in Site__Tool__CRM with `git am`.
