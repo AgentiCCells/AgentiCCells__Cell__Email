@@ -1,6 +1,6 @@
 {
  "schema": "crm.admin.repos/1",
- "read": "2026-12-01T12:16Z",
+ "read": "2026-12-01T12:18Z",
  "active_days": 7,
  "repos": [
   {
@@ -9,18 +9,20 @@
    "purpose": "helper: this admin section and the join guide",
    "visibility": "public",
    "last": {
-    "hash": "933cd87",
-    "time": "2026-12-01T12:08:31+00:00",
-    "subject": "crm/tests: admin test checks for the em dash by code point, so the file itself has none",
+    "hash": "87ba9f5",
+    "time": "2026-12-01T12:18:05+00:00",
+    "subject": "crm/admin: Checks column without the GitHub API: live version.json and release tags per Pages site; gh api when given --gh; warn on a stale clone",
     "agent": "cl-1.crm.admin-dev@SovereignWebsite.dinis"
    },
-   "ahead": 0,
-   "pushers": [],
+   "ahead": 1,
+   "pushers": [
+    "cl-1.crm.admin-dev@SovereignWebsite.dinis"
+   ],
    "active": true,
    "ci": {
     "state": "no workflow runs on this branch"
    },
-   "source": "git, read 2026-12-01T12:16Z"
+   "source": "git, read 2026-12-01T12:18Z"
   },
   {
    "repo": "AgentiCCells/AgentiCCells__Cell__Email",
@@ -44,7 +46,7 @@
    "ci": {
     "state": "no workflow runs on this branch"
    },
-   "source": "git, read 2026-12-01T12:16Z"
+   "source": "git, read 2026-12-01T12:18Z"
   },
   {
    "repo": "AgentiCCells/AgentiCCells__Cell__Email",
@@ -63,7 +65,7 @@
    "ci": {
     "state": "no workflow runs on this branch"
    },
-   "source": "git, read 2026-12-01T12:16Z"
+   "source": "git, read 2026-12-01T12:18Z"
   },
   {
    "repo": "AgentiCCells/AgentiCCells__Cell__Email",
@@ -82,7 +84,7 @@
    "ci": {
     "state": "no workflow runs on this branch"
    },
-   "source": "git, read 2026-12-01T12:16Z"
+   "source": "git, read 2026-12-01T12:18Z"
   },
   {
    "repo": "AgentiCCells/AgentiCCells__Cell__Email",
@@ -101,7 +103,7 @@
    "ci": {
     "state": "no workflow runs on this branch"
    },
-   "source": "git, read 2026-12-01T12:16Z"
+   "source": "git, read 2026-12-01T12:18Z"
   },
   {
    "repo": "SovereignWebsite/Site__Tool__CRM",
@@ -122,8 +124,25 @@
    ],
    "active": true,
    "ci": {
-    "via": null,
-    "runs": [],
+    "via": "gh api",
+    "runs": [
+     {
+      "workflow": "Signers",
+      "branch": "dev",
+      "commit": "7f4c29b",
+      "state": "success",
+      "time": "2026-12-01T12:14:45Z",
+      "url": "https://github.com/SovereignWebsite/Site__Tool__CRM/actions/runs/46644176121"
+     },
+     {
+      "workflow": "Pages",
+      "branch": "dev",
+      "commit": "7f4c29b",
+      "state": "success",
+      "time": "2026-12-01T12:15:58Z",
+      "url": "https://github.com/SovereignWebsite/Site__Tool__CRM/actions/runs/46644175702"
+     }
+    ],
     "deploy": {
      "state": "live at the head of dev",
      "version": "v0.1.76",
@@ -131,9 +150,9 @@
      "run": "https://github.com/SovereignWebsite/Site__Tool__CRM/actions/runs/46644175702",
      "built": "2026-12-01T12:14:40.936Z"
     },
-    "why": "GitHub API answered 403"
+    "why": null
    },
-   "source": "git, read 2026-12-01T12:16Z"
+   "source": "git, read 2026-12-01T12:18Z"
   },
   {
    "repo": "SovereignWebsite/Site__Agent__Conductor",
@@ -152,10 +171,29 @@
    ],
    "active": true,
    "ci": {
-    "state": "not read",
-    "why": "GitHub API answered 403; no live version.json or release tag either"
+    "via": "gh api",
+    "runs": [
+     {
+      "workflow": "Pages",
+      "branch": "dev",
+      "commit": "b384d27",
+      "state": "success",
+      "time": "2026-12-01T12:16:32Z",
+      "url": "https://github.com/SovereignWebsite/Site__Agent__Conductor/actions/runs/46644445642"
+     },
+     {
+      "workflow": "Signers",
+      "branch": "dev",
+      "commit": "b384d27",
+      "state": "success",
+      "time": "2026-12-01T12:16:20Z",
+      "url": "https://github.com/SovereignWebsite/Site__Agent__Conductor/actions/runs/46644445480"
+     }
+    ],
+    "deploy": null,
+    "why": null
    },
-   "source": "git, read 2026-12-01T12:16Z"
+   "source": "git, read 2026-12-01T12:18Z"
   },
   {
    "repo": "SovereignWebsite/Site__Agent__CRM",
@@ -188,7 +226,7 @@
     },
     "why": "GitHub API answered 403"
    },
-   "source": "git, read 2026-12-01T12:16Z"
+   "source": "git, read 2026-12-01T12:18Z"
   }
  ],
  "vaults": [

@@ -1,7 +1,7 @@
 {
  "schema": "crm.admin.team/1",
- "read": "2026-12-01T12:16Z",
- "from": "AgentiCCells__Cell__Email 075faf5",
+ "read": "2026-12-01T12:18Z",
+ "from": "AgentiCCells__Cell__Email 87ba9f5",
  "sessions_shown": false,
  "agents": [
   {
@@ -172,6 +172,14 @@
    "source": "AgentiCCells__Cell__Email work/crm.admin-dev crm/team/cl-1.crm.admin-dev/agent.json",
    "commits": [
     {
+     "hash": "87ba9f5",
+     "time": "2026-12-01T12:18:05+00:00",
+     "subject": "crm/admin: Checks column without the GitHub API: live version.json and release tags per Pages site; gh api when given --gh; warn on a stale clone",
+     "agent": "cl-1.crm.admin-dev@SovereignWebsite.dinis",
+     "repo": "AgentiCCells__Cell__Email",
+     "branch": "work/crm.admin-dev"
+    },
+    {
      "hash": "933cd87",
      "time": "2026-12-01T12:08:31+00:00",
      "subject": "crm/tests: admin test checks for the em dash by code point, so the file itself has none",
@@ -220,7 +228,7 @@
      "branch": null
     }
    ],
-   "source": "AgentiCCells__Cell__Email work/crm.dev.a crm/team/cl-1.crm.llm/agent.json",
+   "source": "AgentiCCells__Cell__Email work/crm.admin-dev crm/team/cl-1.crm.llm/agent.json",
    "commits": [
     {
      "hash": "916760d",
@@ -287,7 +295,7 @@
      "branch": null
     }
    ],
-   "source": "AgentiCCells__Cell__Email work/crm.dev.a crm/team/cl-1.crm.onboarding/agent.json",
+   "source": "AgentiCCells__Cell__Email work/crm.admin-dev crm/team/cl-1.crm.onboarding/agent.json",
    "commits": [
     {
      "hash": "f443fb9",
@@ -354,7 +362,7 @@
      "branch": null
     }
    ],
-   "source": "AgentiCCells__Cell__Email work/crm.dev.a crm/team/cl-1.crm.vault-app/agent.json",
+   "source": "AgentiCCells__Cell__Email work/crm.admin-dev crm/team/cl-1.crm.vault-app/agent.json",
    "commits": [
     {
      "hash": "cf2be2a",
