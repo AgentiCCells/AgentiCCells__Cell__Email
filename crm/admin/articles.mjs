@@ -5,7 +5,13 @@
 const GH = 'https://github.com';
 const CELL = `${GH}/AgentiCCells/AgentiCCells__Cell__Email/blob/work/crm.dev.a`;
 
-export const ARTICLES = [
+import { readFileSync } from 'node:fs';
+// cl-1.crm.design's three design articles, kept as the entries it wrote (design-articles.json) with their stylesheet.
+const DESIGN = JSON.parse(readFileSync(new URL('./design-articles.json', import.meta.url), 'utf8')).articles
+  .map((a) => ({ ...a, summary: a.description }));
+export const DESIGN_ARTICLES_CSS = readFileSync(new URL('./design-articles.css', import.meta.url), 'utf8');
+
+export const ARTICLES_OWN = [
   {
     slug: 'vault-or-repo',
     title: 'What lives in the vault, and what lives in the repo',
@@ -133,3 +139,6 @@ export const ARTICLES = [
 </ul>`,
   },
 ];
+
+// Newest first in the index: the design articles, then the earlier ones.
+export const ARTICLES = [...DESIGN, ...ARTICLES_OWN];

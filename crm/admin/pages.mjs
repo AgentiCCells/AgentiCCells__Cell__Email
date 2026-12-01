@@ -3,7 +3,7 @@
 // Every page opens with one line saying what to do next (Dinis's lesson, 1 Dec 2026: Angelo was stuck).
 // By cl-1.crm.admin-dev@SovereignWebsite.dinis, 1 Dec 2026. Apache-2.0.
 
-import { ARTICLES } from './articles.mjs';
+import { ARTICLES, DESIGN_ARTICLES_CSS } from './articles.mjs';
 import { teamModel, waitWho, waitWhat, ago, TEAM_CSS } from './team.mjs';
 
 const SITE = 'https://crm.tool.sovereignweb.site';
@@ -388,7 +388,7 @@ function articlesIndex() {
 
 function articlePage(a) {
   return page({
-    path: `/articles/${a.slug}/`, title: a.title, mark: 'Article', h1: a.title, description: a.description, next: a.next,
+    path: `/articles/${a.slug}/`, title: a.title, mark: 'Article', h1: a.title, description: a.description, next: a.next, css: a.css || null,
     body: `<p class="byline">By ${esc(a.author)}, ${esc(a.date)}. Text under CC BY 4.0.</p>\n${a.body}\n<p><a href="/articles/">All articles</a></p>`,
   });
 }
@@ -405,5 +405,6 @@ export function renderPages(data) {
     'join/index.html': joinPage(),
     'admin/admin.css': ADMIN_CSS,
     'admin/team.css': TEAM_CSS,
+    'articles/design-articles.css': DESIGN_ARTICLES_CSS,
   };
 }
