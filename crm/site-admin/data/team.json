@@ -1,7 +1,7 @@
 {
  "schema": "crm.admin.team/1",
- "read": "2026-12-01T12:06Z",
- "from": "AgentiCCells__Cell__Email 5589c57",
+ "read": "2026-12-01T12:13Z",
+ "from": "AgentiCCells__Cell__Email 4ae375c",
  "sessions_shown": false,
  "agents": [
   {
@@ -43,7 +43,7 @@
    "role": "Dinis Cruz's single thread for the CRM and, since 30 Nov 2026 about 23:50 UTC at his word, its developer: keeps the CRM source and Site__Tool__CRM, turns his asks into work, brings back status, decisions and links.",
    "state": "active",
    "reports_to": "Dinis Cruz",
-   "updated": "2026-12-01T12:36Z",
+   "updated": "2026-12-01T13:01Z",
    "waiting_on": [
     {
      "what": "five decisions: condition 4, zxehwe8t key rotation, a.feedback's access, the case-vault design, the Share button, an SG/Send token for cl-2.crm.dev (see decisions/)",
@@ -94,46 +94,46 @@
      "branch": "dev"
     }
    ],
-   "source": "Site__Agent__Conductor 7255a0c site/factory/dinis-cruz/cl-1/conductor.crm/agent.json",
+   "source": "Site__Agent__Conductor 25351af site/factory/dinis-cruz/cl-1/conductor.crm/agent.json",
    "commits": [
     {
-     "hash": "7255a0c",
-     "time": "2026-12-01T12:01:57+00:00",
-     "subject": "cl-1.conductor.crm: lesson: our instructions are not yet obvious (Angelo was stuck)",
+     "hash": "25351af",
+     "time": "2026-12-01T12:13:31+00:00",
+     "subject": "cl-1.conductor.crm: decision pages for the mail vault, the LLM relay, the model and cap (so the public Waiting on panel lists them)",
      "agent": "cl-1.conductor.crm@SovereignWebsite.dinis",
      "repo": "Site__Agent__Conductor",
      "branch": "dev"
     },
     {
-     "hash": "4c4db86",
-     "time": "2026-12-01T11:59:02+00:00",
-     "subject": "Merge work/crm.vault-app (cf2be2a: cl-1.crm.vault-app's team entry)",
-     "agent": "cl-1.conductor.crm@SovereignWebsite.dinis",
-     "repo": "AgentiCCells__Cell__Email",
-     "branch": "work/crm.dev.a"
-    },
-    {
-     "hash": "15b98fe",
-     "time": "2026-12-01T11:57:45+00:00",
-     "subject": "Merge work/crm.llm (916760d: cl-1.crm.llm's team entry)",
-     "agent": "cl-1.conductor.crm@SovereignWebsite.dinis",
-     "repo": "AgentiCCells__Cell__Email",
-     "branch": "work/crm.dev.a"
-    },
-    {
-     "hash": "728d4a4",
-     "time": "2026-12-01T11:56:21+00:00",
-     "subject": "crm/team: cl-1.conductor.crm's entry (crm.agent/1), pointing to its area",
-     "agent": "cl-1.conductor.crm@SovereignWebsite.dinis",
-     "repo": "AgentiCCells__Cell__Email",
-     "branch": "work/crm.vault-app"
-    },
-    {
-     "hash": "a73d7e6",
-     "time": "2026-12-01T11:53:58+00:00",
-     "subject": "cl-1.conductor.crm: cl-1.crm.admin-dev joins; member track merged",
+     "hash": "9476c46",
+     "time": "2026-12-01T12:12:55+00:00",
+     "subject": "cl-1.conductor.crm: token decision marked Decided",
      "agent": "cl-1.conductor.crm@SovereignWebsite.dinis",
      "repo": "Site__Agent__Conductor",
+     "branch": "dev"
+    },
+    {
+     "hash": "a154d5f",
+     "time": "2026-12-01T12:12:46+00:00",
+     "subject": "cl-1.conductor.crm: due dates on open decisions; the token decision settled",
+     "agent": "cl-1.conductor.crm@SovereignWebsite.dinis",
+     "repo": "Site__Agent__Conductor",
+     "branch": "dev"
+    },
+    {
+     "hash": "dd7a707",
+     "time": "2026-12-01T12:12:13+00:00",
+     "subject": "cl-1.conductor.crm: home page two ways in",
+     "agent": "cl-1.conductor.crm@SovereignWebsite.dinis",
+     "repo": "Site__Agent__Conductor",
+     "branch": "dev"
+    },
+    {
+     "hash": "ac79efd",
+     "time": "2026-12-01T12:10:39+00:00",
+     "subject": "home: start here, two ways in (connect to one of our vaults, or try the demo); the app's demo says the same",
+     "agent": "cl-1.conductor.crm@SovereignWebsite.dinis",
+     "repo": "Site__Tool__CRM",
      "branch": "dev"
     }
    ],
@@ -144,15 +144,15 @@
    "name": "cl-1.crm.admin-dev@SovereignWebsite.dinis",
    "account": "A (cl-1)",
    "role": "The CRM's dev for its admin, build and team section, and the guide for joining the CRM team.",
-   "state": "waiting",
+   "state": "working",
    "reports_to": "cl-1.conductor.crm@SovereignWebsite.dinis",
-   "updated": "2026-12-01T11:58Z",
+   "updated": "2026-12-01T12:15Z",
    "waiting_on": [
     {
-     "what": "Dinis: session links on the CRM site, yes (owner-only) or leave out"
+     "what": "Dinis: session links on the CRM site, yes (owner-only) or leave out (asked in this session; left out until he says)"
     },
     {
-     "what": "cl-1.conductor.crm: go on the page plan and the crm/team/<name>/ convention (crm/notes/2026-12-01-admin-dev-plan.md)"
+     "what": "cl-1.conductor.crm: review and land crm/site-admin/ on Site__Tool__CRM dev"
     }
    ],
    "key": {
@@ -171,6 +171,22 @@
    ],
    "source": "AgentiCCells__Cell__Email work/crm.admin-dev crm/team/cl-1.crm.admin-dev/agent.json",
    "commits": [
+    {
+     "hash": "933cd87",
+     "time": "2026-12-01T12:08:31+00:00",
+     "subject": "crm/tests: admin test checks for the em dash by code point, so the file itself has none",
+     "agent": "cl-1.crm.admin-dev@SovereignWebsite.dinis",
+     "repo": "AgentiCCells__Cell__Email",
+     "branch": "work/crm.admin-dev"
+    },
+    {
+     "hash": "0f2d178",
+     "time": "2026-12-01T12:08:15+00:00",
+     "subject": "crm: admin and build section and the join guide, generated from public sources (for conductor.crm to land on Site__Tool__CRM)",
+     "agent": "cl-1.crm.admin-dev@SovereignWebsite.dinis",
+     "repo": "AgentiCCells__Cell__Email",
+     "branch": "work/crm.admin-dev"
+    },
     {
      "hash": "5589c57",
      "time": "2026-12-01T11:55:27+00:00",
@@ -566,6 +582,14 @@
      "agent": "c.crm.flows@SovereignWebsite.dinis",
      "repo": "Site__Agent__CRM",
      "branch": "dev"
+    },
+    {
+     "hash": "1cb26b9",
+     "time": "2026-11-29T14:29:50+00:00",
+     "subject": "c.crm.flows: the size rule is now 2 MB per file",
+     "agent": "c.crm.flows@SovereignWebsite.dinis",
+     "repo": "Site__Agent__CRM",
+     "branch": "dev"
     }
    ],
    "active": true
@@ -605,6 +629,14 @@
      "hash": "a6d3ad0",
      "time": "2026-11-29T21:26:32+00:00",
      "subject": "c.crm.fractal: conductor.c's new session in my restart steps",
+     "agent": "c.crm.fractal@SovereignWebsite.dinis",
+     "repo": "Site__Agent__CRM",
+     "branch": "dev"
+    },
+    {
+     "hash": "6a0dd7e",
+     "time": "2026-11-29T14:29:58+00:00",
+     "subject": "c.crm.fractal: the size rule is now 2 MB, in my restart steps",
      "agent": "c.crm.fractal@SovereignWebsite.dinis",
      "repo": "Site__Agent__CRM",
      "branch": "dev"
