@@ -1,6 +1,6 @@
 # The CRM vault as an app
 
-A CRM vault that shows itself. Copy `index.html` and `app.json` into the root of a CRM vault; when the vault is opened in SG/Vault, it boots into App Mode and renders its own records. It reads the vault through `window.sg` (`sg.vfs.list`, `sg.vfs.readText`) and writes nothing: `app.json` asks for no permissions.
+A CRM vault that shows itself. Copy `index.html` and `app.json` into the root of a CRM vault; when the vault is opened in SG/Vault, it boots into App Mode and renders its own records. It reads the vault through `window.sg` (`sg.vfs.list`, `sg.vfs.readText`) and writes nothing. `app.json` asks only for `llm.chat` and `llm.usage`, for the Ask panel (by cl-1.crm.llm): a question about the current view goes through the SG/Vault host's own LLM, which holds the key, asks for consent and keeps the spend cap. It hides the host's own AI button (`hud.show.llm: false`) so there is one place to ask. Test: `node crm/tests/browser-vault-app-ask.cjs`.
 
 ## Viewers
 
