@@ -1,0 +1,215 @@
+From 07009090343690d7f05b3cf912aa53a725e91d71 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 1 Dec 2026 15:32:23 +0000
+Subject: [PATCH] crm: the browser agent proposes a page to open (open_page,
+ org-task0059)
+
+A new act tool on the CRM tool site, open_page. The model names a page from the menu's sections
+that have an agent view, or a company by name or id, with the board's filters if it likes. The
+panel shows the proposal in words ("Open Lead board, showing only stage New."), and only Confirm
+changes the address. Unknown pages, filters a page does not take, unknown stages and ambiguous
+companies are refused, and the model is told why.
+
+The panel now keeps the agent's turns when the page changes, since its session spans pages. The
+plain Ask still starts afresh on each page. A proposal's Confirm can now say what it did
+("Opened.") instead of always "written to the vault".
+
+New nav-tools.test.mjs (3 tests); browser-ask-agent.cjs now 28 checks.
+
+Agent: cl-1.crm.llm@SovereignWebsite.dinis
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_018yvwtQjzEc7noVCkppc6Bw
+---
+ crm/llm/panel.mjs               |  5 +++--
+ crm/llm/tools.mjs               | 39 +++++++++++++++++++++++++++++++++
+ crm/notes/llm-log.md            |  1 +
+ crm/site/ask.js                 | 10 +++++++--
+ crm/tests/browser-ask-agent.cjs | 11 ++++++++++
+ crm/tests/nav-tools.test.mjs    | 39 +++++++++++++++++++++++++++++++++
+ 6 files changed, 101 insertions(+), 4 deletions(-)
+ create mode 100644 crm/tests/nav-tools.test.mjs
+
+diff --git a/crm/llm/panel.mjs b/crm/llm/panel.mjs
+index e82c200..51e507a 100644
+--- a/crm/llm/panel.mjs
++++ b/crm/llm/panel.mjs
+@@ -119,7 +119,8 @@ export function mountAsk({ llm, provider, getView, noModelHint = '', usage = nul
+   function refresh() {
+     const page = getView() || { title: 'nothing open', records: [] };
+     const key = `${page.title}|${page.vault}|${page.view || ''}`;
+-    if (key !== viewKey) { viewKey = key; history = []; answers.replaceChildren(); }
++    // A new page starts a new plain conversation; the agent's turns stay, since its session spans pages (open_page).
++    if (key !== viewKey) { viewKey = key; history = []; for (const li of [...answers.children]) if (!li.classList.contains('ask-agent-turn')) li.remove(); }
+     // The site's data goes after the page's own records, so the page is never crowded out by it.
+     const on = ticked();
+     const view = on.length ? { ...page, records: [...(page.records || []), ...on.flatMap((s) => s.def.records(s.data))] } : page;
+@@ -252,7 +253,7 @@ export function mountAsk({ llm, provider, getView, noModelHint = '', usage = nul
+       confirm.disabled = true; later.disabled = true;
+       try {
+         const r = agent.onConfirm ? await agent.onConfirm(p) : null;
+-        if (r?.done) result.textContent = 'Done: written to the vault.';
++        if (r?.done) result.textContent = r.message || 'Done: written to the vault.';
+         else if (r?.copy) { result.textContent = 'Not written: this vault does not allow writes from the panel yet. Copy this and add it yourself:'; box.append(el('pre', { class: 'ask-context ask-copy' }, r.copy)); }
+         else result.textContent = 'Not written.';
+       } catch (e) { result.textContent = 'Not written: ' + e.message; }
+diff --git a/crm/llm/tools.mjs b/crm/llm/tools.mjs
+index 07c8135..881e6b8 100644
+--- a/crm/llm/tools.mjs
++++ b/crm/llm/tools.mjs
+@@ -278,3 +278,42 @@ export function makeTaskTools({ v, crm, owner = '', by = '', hide = (x) => Strin
+       return { proposal: { ...r.proposal, words: hide(r.proposal.words) } };
+     } }];
+ }
++
++// ---------- open_page (org-task0059: "drive the UI through tools", Dinis's memo of 1 Dec, item 6) ----------
++// The agent proposes a page to open; the page opens only when the person presses Confirm. pages: [{ id, title }] the agent
++// may open (the menu's sections); filterKeys: { board: ['stage', ...] } the filters a page takes; v: the open vault, for a
++// company's page and stage names. Returns { proposal: { kind: 'open', hash, words } } or { error }.
++export function proposePage(args, { pages = [], filterKeys = {}, v = null } = {}) {
++  const a = args || {}, page = String(a.page ?? '').trim().replace(/^#?\/?/, '');
++  const company = String(a.company ?? '').trim();
++  if (page === 'company' || (!page && company)) {
++    if (!company) return { error: 'say which company' };
++    const orgs = v?.orgs || [], q = fold(company);
++    const hits = orgs.filter((o) => o.id === company || fold(o.name) === q);
++    const near = hits.length ? hits : orgs.filter((o) => fold(o.name).includes(q));
++    if (near.length !== 1) return { error: near.length ? `"${company}" matches ${near.length} companies; give its id` : `no company "${company}" here` };
++    return { proposal: { kind: 'open', hash: `#/company/${encodeURIComponent(near[0].id)}`, words: `Open the page of ${near[0].name}.` } };
++  }
++  const p = pages.find((x) => x.id === page || fold(x.title) === fold(page));
++  if (!p) return { error: `no page "${page}"; the pages are: ${pages.map((x) => x.id).join(', ')}` };
++  const keys = filterKeys[p.id] || [], f = {};
++  for (const part of String(a.filters ?? '').split(',').map((s) => s.trim()).filter(Boolean)) {
++    const m = part.match(/^([a-z_]+)\s*[=:]\s*(.+)$/i);
++    if (!m) return { error: `filters: write them as name=value (got "${part}")` };
++    const k = m[1].toLowerCase();
++    if (!keys.includes(k)) return { error: keys.length ? `${p.title} takes the filters ${keys.join(', ')}, not ${k}` : `${p.title} takes no filters` };
++    let val = m[2].trim();
++    if (k === 'stage') { const s = (v?.stages || []).find((x) => x.id === val || fold(x.name) === fold(val)); if (!s) return { error: `no stage "${val}" here` }; val = s.id; }
++    f[k] = val;
++  }
++  const qs = new URLSearchParams(f).toString();
++  const said = Object.entries(f).map(([k, x]) => `${k} ${k === 'stage' ? (v?.stages || []).find((s) => s.id === x)?.name || x : x}`);
++  return { proposal: { kind: 'open', hash: `#/${p.id}${qs ? '?' + qs : ''}`, words: `Open ${p.title}${said.length ? `, showing only ${said.join(' and ')}` : ''}.` } };
++}
++export function makeNavTools({ pages = [], filterKeys = {}, getVault = () => null }) {
++  if (!pages.length) return [];
++  return [{ name: 'open_page', kind: 'act', about: 'propose opening a page of the CRM for the person (they confirm or not); a company\'s page with page "company" and the company',
++    args: { page: { type: 'string', required: true, about: `one of: ${pages.map((x) => x.id).join(', ')}, or company` }, company: { type: 'string', about: 'a company name or id, for page company' },
++      filters: { type: 'string', about: Object.entries(filterKeys).map(([k, ks]) => `${k} takes ${ks.join(', ')}`).join('; ') + ' (name=value, comma-separated)' } },
++    run: async (args) => { const r = proposePage(args, { pages, filterKeys, v: getVault() }); return r.error ? `Not proposed: ${r.error}.` : r; } }];
++}
+diff --git a/crm/notes/llm-log.md b/crm/notes/llm-log.md
+index f8459ca..bdec308 100644
+--- a/crm/notes/llm-log.md
++++ b/crm/notes/llm-log.md
+@@ -23,3 +23,4 @@
+ - 2026-12-01 (clock): org-task0059 (an LLM on each page, due 6 Dec): plan written as a proposal, crm/notes/2026-12-01-llm-agent-on-every-page.md. Step 1 on /app/ with the model on the device, propose-only tools to drive the UI (open_page, fill_form, draft_board_item), the public pages need the keeper's yes, and a model off the device needs the vault app or relay B (org-dec00007).
+ - 2026-12-01 (clock): org-task0043: draft_board_item (cl-1.conductor.crm said go ahead, about 15:14 UTC). The agent proposes a new board item (crm.task/1) built by the model's own taskFile, said in words; a key-shaped argument is refused; Confirm gives the text to copy, nothing is written. Also: Export's clipboard refusal no longer shows as a page error. task-tools.test.mjs (4 tests); browser-vault-app-agent.cjs now 31 checks.
+ - 2026-12-01 (clock): org-task0059 step 1: the browser agent on every /app/ page, with the model on the device (crm/site/ask.js siteAgent; page_view is viewMarkdown(pageView(...)) on the 12 view pages, else the panel's records; draft_board_item proposes only). Each tool step now shows, folded, the exact text that went to the model (site and vault app). browser-ask-agent.cjs: 24 checks. Rebased on dev 9995dae, where 4b, the plan and draft_board_item have landed. The keeper's conditions for the public pages are recorded in the plan.
++- 2026-12-01 (clock): org-task0059: open_page. The agent proposes a page (the menu's sections with an agent view, or a company's page) with the board's filters checked; Confirm opens it, nothing else. The panel keeps the agent's turns across pages (plain Ask still starts afresh per page). nav-tools.test.mjs (3 tests); browser-ask-agent.cjs now 28 checks.
+diff --git a/crm/site/ask.js b/crm/site/ask.js
+index 852eed0..fb7c2be 100644
+--- a/crm/site/ask.js
++++ b/crm/site/ask.js
+@@ -27,6 +27,8 @@ export function siteAgent({ provider, getVault, getNow, getMe = () => '', getPag
+       ...TOOLS.makeReadTools({ v, crm: CRM, now: getNow(), hide, cap }),
+       ...TOOLS.makeBrowserTools({ getPageText, hide, cap }),
+       ...TOOLS.makeTaskTools({ v, crm: CRM, owner, by: `${owner || 'The person'} via cl-1.crm.llm browser agent`, hide, now: getNow }),
++      // Pages it may propose to open: the menu's sections that have an agent view (the others are forms or empty).
++      ...TOOLS.makeNavTools({ pages: CRM.SECTIONS.filter((x) => CRM.VIEW_PAGES.includes(x.id)), filterKeys: { board: CRM.BOARD_FILTERS }, getVault }),
+     ];
+   };
+   const live = () => build().map((t) => ({ ...t, run: (args) => {
+@@ -36,8 +38,12 @@ export function siteAgent({ provider, getVault, getNow, getMe = () => '', getPag
+   return {
+     describe: AGENT.describeEvent, greet: GREET,
+     create: () => AGENT.createAgent({ provider, tools: live(), person: getMe() || '', gate: () => LLM.confidentialGate(getView() || {}, provider).refuse }),
+-    // Nothing is written from the panel: Confirm shows the exact text to add by hand.
+-    onConfirm: async (p) => ({ copy: `${p.path || ''}\n${JSON.stringify(p.after || p, null, 2)}` }),
++    // Nothing is written from the panel: Confirm shows the exact text to add by hand. Opening a page is the one thing
++    // Confirm does here: it changes the address, which the person can go back from.
++    onConfirm: async (p) => {
++      if (p.kind === 'open') { globalThis.location.hash = p.hash; return { done: true, message: 'Opened.' }; }
++      return { copy: `${p.path || ''}\n${JSON.stringify(p.after || p, null, 2)}` };
++    },
+   };
+ }
+ 
+diff --git a/crm/tests/browser-ask-agent.cjs b/crm/tests/browser-ask-agent.cjs
+index 08c988f..6405388 100644
+--- a/crm/tests/browser-ask-agent.cjs
++++ b/crm/tests/browser-ask-agent.cjs
+@@ -31,6 +31,8 @@ const SCRIPT = [
+   '{"answer":"Proposed: confirm it to get the text to add."}',
+   '{"tool":"page_view","args":{}}',
+   '{"answer":"This is one company\'s page."}',
++  '{"tool":"open_page","args":{"page":"board","filters":"stage=New"},"why":"to show the new leads"}',
++  '{"answer":"Proposed: confirm it to open the board."}',
+ ];
+ 
+ (async () => {
+@@ -81,6 +83,15 @@ const SCRIPT = [
+     await p.waitForFunction(() => /Written by/.test([...document.querySelectorAll('.ask-agent-turn .ask-label')].at(-1)?.textContent || ''));
+     const last = JSON.stringify((await p.evaluate(() => window.__prompts)).at(-1));
+     check(tag, 'on a company page, page_view gives its records', /records/.test(last) && /company/.test(last));
++    // open_page: proposed in words; the page opens only on Confirm, and the agent's turns stay in the panel.
++    await p.fill('#ask-q', 'Show me the new leads'); await p.click('#ask-go');
++    await p.waitForSelector('.ask-agent-turn:last-child .ask-proposal .ask-confirm');
++    const before = await p.evaluate(() => location.hash);
++    check(tag, 'open_page is proposed in words, and nothing opens yet', (await p.textContent('.ask-agent-turn:last-child .ask-proposal pre')) === 'Open Lead board, showing only stage New.' && before === href);
++    const turns = await p.$$eval('.ask-agent-turn', (x) => x.length);
++    await p.click('.ask-agent-turn:last-child .ask-proposal .ask-confirm');
++    await p.waitForFunction(() => location.hash === '#/board?stage=new'); await p.waitForSelector('tbody tr');
++    check(tag, 'Confirm opens the board with the filter, and the agent\'s turns stay', (await p.textContent('.ask-agent-turn:last-child .ask-proposal p.small:last-child')) === 'Opened.' && (await p.$$eval('.ask-agent-turn', (x) => x.length)) === turns);
+     check(tag, 'no request left the site', away.length === 0);
+     check(tag, 'no horizontal scroll', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+     if (shots) await p.screenshot({ path: path.join(shots, `site-ask-agent-${tag}.png`), fullPage: false });
+diff --git a/crm/tests/nav-tools.test.mjs b/crm/tests/nav-tools.test.mjs
+new file mode 100644
+index 0000000..909d006
+--- /dev/null
++++ b/crm/tests/nav-tools.test.mjs
+@@ -0,0 +1,39 @@
++// open_page: the browser agent proposes a page to open, with filters checked against what the page takes; nothing opens
++// until the person confirms (the site does that, not this tool). Made-up data only.
++// By cl-1.crm.llm@SovereignWebsite.dinis, 2026-12-01. Apache-2.0.
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import * as CRM from '../model/crm.mjs';
++import { proposePage, makeNavTools } from '../llm/tools.mjs';
++
++const PAGES = CRM.SECTIONS.filter((x) => CRM.VIEW_PAGES.includes(x.id));
++const V = { stages: CRM.STAGES, orgs: [{ id: 'o01', name: 'Example Analytics (mock)' }, { id: 'o02', name: 'Example Bakery (mock)' }, { id: 'o03', name: 'Example Bank (mock)' }] };
++const opts = { pages: PAGES, filterKeys: { board: CRM.BOARD_FILTERS }, v: V };
++
++test('proposePage: a page, by id or title, with its filters, in words', () => {
++  assert.deepEqual(proposePage({ page: 'today' }, opts).proposal, { kind: 'open', hash: '#/today', words: 'Open Today.' });
++  assert.deepEqual(proposePage({ page: 'Lead board', filters: 'stage=Talking, due=overdue' }, opts).proposal, { kind: 'open', hash: '#/board?stage=talking&due=overdue', words: 'Open Lead board, showing only stage Talking and due overdue.' });
++  assert.deepEqual(proposePage({ page: 'company', company: 'analytics' }, opts).proposal, { kind: 'open', hash: '#/company/o01', words: 'Open the page of Example Analytics (mock).' });
++  assert.equal(proposePage({ company: 'o03' }, opts).proposal.hash, '#/company/o03');
++});
++
++test('proposePage refuses pages, filters and companies that are not there', () => {
++  const no = (a) => proposePage(a, opts).error;
++  assert.match(no({ page: 'import' }), /no page "import"; the pages are: today, board/);
++  assert.match(no({ page: 'admin' }), /no page "admin"/);
++  assert.match(no({ page: 'board', filters: 'colour=red' }), /takes the filters stage, owner/);
++  assert.match(no({ page: 'contacts', filters: 'stage=new' }), /Contacts takes no filters/);
++  assert.match(no({ page: 'board', filters: 'stage=Lost in space' }), /no stage "Lost in space"/);
++  assert.match(no({ page: 'board', filters: 'just words' }), /name=value/);
++  assert.match(no({ page: 'company', company: 'Example Ba' }), /matches 2 companies/);
++  assert.match(no({ page: 'company' }), /say which company/);
++});
++
++test('makeNavTools: one act tool that only proposes', async () => {
++  const [t, ...rest] = makeNavTools({ pages: PAGES, filterKeys: { board: CRM.BOARD_FILTERS }, getVault: () => V });
++  assert.equal(rest.length, 0);
++  assert.deepEqual([t.name, t.kind], ['open_page', 'act']);
++  assert.equal((await t.run({ page: 'board', filters: 'stage=new' })).proposal.hash, '#/board?stage=new');
++  assert.match(await t.run({ page: 'nowhere' }), /^Not proposed: no page "nowhere"/);
++  assert.deepEqual(makeNavTools({ pages: [] }), []);
++});
+-- 
+2.43.0
+

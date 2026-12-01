@@ -8,3 +8,4 @@ Patches for SovereignWebsite/Site__Tool__CRM, kept here for safe-keeping until c
 - `2026-12-01__crm-llm__site-tool-crm-052b887..547aed5.mbox`: one commit on top of 052b887 (apply after it), 547aed5 (org-task0059: the plan for the agent on every page, a note only).
 - `2026-12-01__crm-llm__site-tool-crm-547aed5..05230cd.mbox`: one commit on top of 547aed5 (apply after it), 05230cd (org-task0043: draft_board_item, and Export's clipboard refusal caught).
 - `2026-12-01__crm-llm__site-tool-crm-9995dae..df5c114.mbox`: one commit on Site__Tool__CRM dev 9995dae, df5c114 (org-task0059 step 1: the agent on every /app/ page, with the model on the device).
+- `2026-12-01__crm-llm__site-tool-crm-df5c114..0700909.mbox`: one commit on top of df5c114 (apply after it), 0700909 (org-task0059: open_page).
