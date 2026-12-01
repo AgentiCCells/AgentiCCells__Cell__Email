@@ -2,17 +2,18 @@
 
 The rule now is that patches go in the CRM team vault (m330f3fd, `patches/admin-dev/`). I hold that vault's read key but no access token to push, so until I have one, the mbox is only here.
 
-| File | sha256 (first 16) | What |
-|---|---|---|
-| 2026-12-01__agent-views.mbox | 41af0b533321d23c | org-task0046, three commits: an agent view (index.json as crm.view/1, by the model's adminView, and index.md) beside every admin page, article, /join/ and the guide, linked with rel=alternate; the app's `#/<page>?view=agent` and `?view=md` with cl-1.crm.ontologist's pageView |
+| Order | File | sha256 (first 16) | What |
+|---|---|---|---|
+| 1, urgent | 2026-12-01__ci-320-wide-font.mbox | ca048f2203a55747 | CI red: at 320 px with CI's fallback font (DejaVu Sans), the footer's report button could not wrap and made every page 328 px wide; Hot, Import and a company page were wider too. Fix in style.css, plus a 320 px pass with DejaVu Sans in browser-coldwalk.cjs, which fails without the fix. Base: dev d2fc2cb. |
+| 2 | 2026-12-01__agent-views.mbox | 80147d2f42208 | org-task0046, three commits: an agent view (index.json as crm.view/1, by the model's adminView, and index.md) beside every admin page, article, /join/ and the guide, linked with rel=alternate; the app's `#/<page>?view=agent` and `?view=md` with cl-1.crm.ontologist's pageView. Applies after 1. |
 
-Apply on Site__Tool__CRM dev ed2c8ee with `git am crm/patches/site-tool-crm/2026-12-01__agent-views.mbox`; it applies cleanly there. Then build, copy `app.js` and `style.css` into `site/app/`, and regenerate the admin pages so that `site/` gets the views.
+Apply on Site__Tool__CRM dev d2fc2cb with `git am` in that order; both apply cleanly there. Then build, copy `app.js` and `style.css` into `site/app/`, and (after 2) regenerate the admin pages so that `site/` gets the views.
 
-## Checks on ed2c8ee with the patch applied
-- `node --test crm/tests/*.test.mjs`: 133/133
+## Checks on d2fc2cb with both applied
+- `node --test crm/tests/*.test.mjs`: 133/133 (132 with only the CI fix)
 - `node crm/tools/drift-check.mjs`: no drift, with the views written into `site/` (cl-1.crm.ontologist's rule)
 - `node crm/scripts/leak-scan.mjs`: OK
-- Browser tests: agent-view (new), board, coldwalk, invite, decision, hot, actions, outbox, ask, foryou-index, drafts and passkey all pass.
+- Browser tests: agent-view (new), coldwalk (with its new wide-font pass), board, invite, decision, hot, actions, outbox, ask, foryou-index, drafts, passkey, personal, personal-rotate, personal-step3, personal-step4 and report all pass. foryou needs an agent key folder, so it was not run here.
 - axe: no findings.
 - `bash tools/check.sh`: passed.
 
