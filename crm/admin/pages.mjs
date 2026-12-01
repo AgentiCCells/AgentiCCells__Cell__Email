@@ -52,7 +52,7 @@ export function page({ path, title, description, mark, h1, next, body }) {
 <header class="top">
   <a class="name" href="/">CRM</a>
   <nav class="own" aria-label="Admin and build">
-    <a href="/admin/">Admin</a><a href="/admin/team/">Team</a><a href="/admin/repos/">Repositories</a><a href="/admin/how/">How it works</a><a href="/articles/">Articles</a><a href="/join/">Join</a>
+    <a href="/admin/">Admin</a><a href="/admin/map/">Map</a><a href="/admin/team/">Team</a><a href="/admin/repos/">Repositories</a><a href="/admin/how/">How it works</a><a href="/articles/">Articles</a><a href="/join/">Join</a>
   </nav>
 </header>
 <main id="main">
@@ -90,6 +90,7 @@ ${decisionsTable(decisions.decisions)}
 
 <h2>The section</h2>
 <ul class="plain">
+<li><a href="/admin/map/">The agent map</a>: every agent, what it is wired to and what it can push, and a cleanup list.</li>
 <li><a href="/admin/team/">The team</a>: every agent on the CRM, its account, role, state, what it waits on and its latest commits.</li>
 <li><a href="/admin/repos/">Repositories and vaults</a>: what is wired to the CRM, its last commit and checks, who pushes, and whether it is active.</li>
 <li><a href="/admin/how/">How it works</a>: the build, the checks, signing, and how a change reaches the live site.</li>
@@ -293,6 +294,7 @@ export const ADMIN_CSS = `/* The admin and build section (crm/admin/pages.mjs). 
 .cards{list-style:none;padding:0;margin:0 0 1rem}
 .card{border:1px solid var(--line);border-radius:8px;padding:.8rem 1rem;margin:.8rem 0}
 .card p{margin:.3rem 0 .5rem}
+.card li{overflow-wrap:anywhere}
 .card dl{display:grid;grid-template-columns:minmax(6.5rem,max-content) 1fr;gap:.2rem .8rem;margin:0;font-size:.92rem}
 .card dt{color:var(--muted)}.card dd{margin:0;min-width:0;overflow-wrap:anywhere}
 .card dd ul{margin:0;padding-left:1.1rem}
@@ -304,6 +306,28 @@ pre code{white-space:pre-wrap;overflow-wrap:anywhere}
 h3{font-size:1.05rem;margin:1.5rem 0 .4rem}
 @media (max-width:40rem){.card dl{grid-template-columns:1fr}.card dt{margin-top:.3rem}}
 `;
+
+function mapPage({ team, map }) {
+  const wired = (a) => a.wired.length ? `<ul>${a.wired.map((w) => `<li><code>${esc(w.repo.split('/').pop())}</code>${w.branch ? ` <code>${esc(w.branch)}</code>` : ''}: ${w.access === 'read' ? 'read only' : 'can push'}</li>`).join('')}</ul>` : 'not stated in its file';
+  const pushed = (a) => a.pushed.length ? `<ul>${a.pushed.map((p) => { const [r, b] = p.split('@'); return `<li><code>${esc(r)}</code> <code>${esc(b)}</code></li>`; }).join('')}</ul>` : 'none found in the history read';
+  const rows = team.agents.map((a) => `<li class="card" id="map-${esc(short(a.name))}"><strong>${short(a.name)}</strong> <span class="tag">${esc(a.account || 'account not stated')}</span> <span class="tag">${a.name_check.ok ? 'name matches role' : 'name check: see notes'}</span>
+<p>${esc(a.role) || 'Role not stated.'}</p>
+<dl><dt>State</dt><dd>${esc(a.state)}</dd><dt>Last activity</dt><dd>${when(a.last_activity)}</dd>
+<dt>Session</dt><dd>${map.sessions_shown && a.session ? `<a href="${esc(a.session)}">session</a>` : a.has_session ? 'recorded (link not shown on this site)' : 'none recorded'}</dd>
+<dt>Wired to</dt><dd>${wired(a)}</dd><dt>Signed commits on</dt><dd>${pushed(a)}</dd>
+${a.name_check.ok ? '' : `<dt>Name check</dt><dd>${esc(a.name_check.notes.join('; '))}</dd>`}<dt>Source</dt><dd><code>${esc(a.source)}</code></dd></dl></li>`).join('\n');
+  const items = map.cleanup.map((c) => `<li class="card"><strong>${esc(c.title)}</strong> <span class="tag">${esc(c.kind)}</span><p>${esc(c.why)}</p><ul>${c.agents.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></li>`).join('\n');
+  return page({
+    path: '/admin/map/', title: 'The agent map', mark: 'Admin and build', h1: 'Every agent, and what it is wired to',
+    description: 'Each agent on the CRM with its account, role, state and last activity, the repositories and branches it says it works on, where its signed commits are, and a cleanup list.',
+    next: `${map.cleanup.length} cleanup item${map.cleanup.length === 1 ? '' : 's'} below. cl-1.maestro uses them to propose archiving to Dinis; only Dinis decides.`,
+    body: `<p>Read ${when(map.read)}. "Wired to" is what each agent's own file says; "signed commits on" is where its <code>Agent:</code> trailer appears on a branch's own line (merged-in commits do not count). Quiet means no commit or update for ${map.idle_days} days; old means more than ${map.old_days}. ${map.sessions_shown ? '' : 'Session links are not shown on this site until Dinis says so; the map says only whether one is recorded.'} Data: <a href="/data/map.json">map.json</a>, <a href="/data/team.json">team.json</a>.</p>
+<h2 id="cleanup">Cleanup list</h2>
+${items ? `<ul class="cards">${items}</ul>` : '<p>Nothing to clean up.</p>'}
+<h2>The agents: ${team.agents.length}</h2>
+<ul class="cards">${rows}</ul>`,
+  });
+}
 
 function articlesIndex() {
   return page({
@@ -324,6 +348,7 @@ function articlePage(a) {
 
 export function renderPages(data) {
   return {
+    'admin/map/index.html': mapPage(data),
     'articles/index.html': articlesIndex(),
     ...Object.fromEntries(ARTICLES.map((a) => [`articles/${a.slug}/index.html`, articlePage(a)])),
     'admin/index.html': adminIndex(data),

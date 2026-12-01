@@ -28,7 +28,8 @@ test('pages escape data and every page has its share tags and a next line', () =
   assert.equal(esc('<a href="x">'), '&lt;a href=&quot;x&quot;&gt;');
   const evil = '<script>alert(1)</script>';
   const pages = renderPages({
-    team: { read: '2026-12-01T12:00Z', sessions_shown: false, agents: [agentCard({ agent: 'a.b@P.dinis', role: evil, account: 'cl-1' }, 'test')] },
+    team: { read: '2026-12-01T12:00Z', sessions_shown: false, agents: [{ ...agentCard({ agent: 'a.b@P.dinis', role: evil, account: 'cl-1' }, 'test'), pushed: [], last_activity: null, name_check: { ok: false, notes: [evil] } }] },
+    map: { read: '2026-12-01T12:00Z', sessions_shown: false, idle_days: 2, old_days: 5, cleanup: [{ kind: 'missing', title: evil, agents: [evil], why: evil }] },
     repos: { read: '2026-12-01T12:00Z', active_days: 7, repos: [], vaults: [] },
     decisions: { decisions: [{ title: evil, decides: 'Dinis Cruz', blocked: 'x', state: 'open' }] },
   });
