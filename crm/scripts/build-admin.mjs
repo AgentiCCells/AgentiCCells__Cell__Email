@@ -82,7 +82,7 @@ export function agentCard(j, source, extra = {}) {
     reports_to: j.reports_to || null, updated: j.updated || null, waiting_on: normaliseWaiting(j.waiting_on),
     key: j.key ? { fingerprint: j.key.fingerprint || null, signing_fingerprint: j.key.signing_fingerprint || null } : null,
     repos: Array.isArray(j.repos) ? j.repos.filter((r) => r && r.repo).map((r) => ({ repo: r.repo, branch: r.branch || null })) : [], source, commits: [],
-    wired: declaredWiring(j), has_session: Boolean(j.session),
+    wired: declaredWiring(j), has_session: Boolean(j.session), in_crm_team: /crm\/team\//.test(source),
   };
   if (SHOW_SESSIONS && j.session) card.session = j.session;
   return card;
@@ -155,6 +155,7 @@ export async function buildAdmin({ out = join(ROOT, 'crm/site-admin'), tool, con
     // Each source adds what it knows: a session or wiring recorded anywhere counts; the newest file wins the rest.
     const merged = (card.updated || '') > (old.updated || '') ? { ...old, ...card } : { ...card, ...old };
     merged.has_session = old.has_session || card.has_session;
+    merged.in_crm_team = Boolean(old.in_crm_team || card.in_crm_team);
     merged.wired = (merged.wired && merged.wired.length) ? merged.wired : (old.wired?.length ? old.wired : card.wired);
     agents.set(k, merged);
   };

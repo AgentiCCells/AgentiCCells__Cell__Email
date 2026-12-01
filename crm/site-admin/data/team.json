@@ -1,7 +1,7 @@
 {
  "schema": "crm.admin.team/1",
- "read": "2026-12-01T13:13Z",
- "from": "AgentiCCells__Cell__Email eddfe16",
+ "read": "2026-12-01T13:14Z",
+ "from": "AgentiCCells__Cell__Email e19fdd1",
  "sessions_shown": false,
  "agents": [
   {
@@ -24,6 +24,7 @@
     }
    ],
    "has_session": true,
+   "in_crm_team": false,
    "last_activity": null,
    "active": false,
    "session_status": "waiting for an answer in its own session",
@@ -76,6 +77,7 @@
     }
    ],
    "has_session": true,
+   "in_crm_team": false,
    "last_activity": "2026-11-25T18:44Z",
    "active": true,
    "session_status": "archived",
@@ -217,6 +219,7 @@
     }
    ],
    "has_session": true,
+   "in_crm_team": true,
    "last_activity": "2026-12-01T13:40Z",
    "active": true,
    "session_status": "working",
@@ -325,6 +328,7 @@
     }
    ],
    "has_session": true,
+   "in_crm_team": true,
    "last_activity": "2026-12-01T13:45Z",
    "active": true,
    "session_status": "working",
@@ -362,6 +366,7 @@
     }
    ],
    "has_session": true,
+   "in_crm_team": false,
    "last_activity": null,
    "active": false,
    "session_status": null,
@@ -393,6 +398,7 @@
     }
    ],
    "has_session": true,
+   "in_crm_team": false,
    "last_activity": null,
    "active": false,
    "session_status": null,
@@ -424,6 +430,14 @@
    "source": "AgentiCCells__Cell__Email work/crm.dev.a crm/team/cl-1.crm.llm/agent.json",
    "commits": [
     {
+     "hash": "e980dba",
+     "time": "2026-12-01T12:59:41+00:00",
+     "subject": "crm/notes: cl-1.crm.llm log: the CRM team vault key left sealed",
+     "agent": "cl-1.crm.llm@SovereignWebsite.dinis",
+     "repo": "AgentiCCells__Cell__Email",
+     "branch": "work/crm.llm"
+    },
+    {
      "hash": "d4a4060",
      "time": "2026-12-01T12:57:45+00:00",
      "subject": "crm/team, crm/handover: cl-1.crm.llm notes org-task0002",
@@ -454,14 +468,6 @@
      "agent": "cl-1.crm.llm@SovereignWebsite.dinis",
      "repo": "AgentiCCells__Cell__Email",
      "branch": "work/crm.vault-app"
-    },
-    {
-     "hash": "8928ad2",
-     "time": "2026-12-01T03:44:08+00:00",
-     "subject": "crm/llm: the confidential gate exempts only a provider that says offDevice: false",
-     "agent": "cl-1.crm.llm@SovereignWebsite.dinis",
-     "repo": "AgentiCCells__Cell__Email",
-     "branch": "work/crm.vault-app"
     }
    ],
    "wired": [
@@ -472,6 +478,7 @@
     }
    ],
    "has_session": true,
+   "in_crm_team": true,
    "last_activity": "2026-12-01T13:10Z",
    "active": true,
    "session_status": "waiting for an answer in its own session",
@@ -480,7 +487,8 @@
    ],
    "session_branch": "work/crm.llm",
    "pushed": [
-    "AgentiCCells__Cell__Email@work/crm.dev.a"
+    "AgentiCCells__Cell__Email@work/crm.dev.a",
+    "AgentiCCells__Cell__Email@work/crm.llm"
    ],
    "name_check": {
     "ok": true,
@@ -556,6 +564,7 @@
     }
    ],
    "has_session": true,
+   "in_crm_team": true,
    "last_activity": "2026-12-01T12:35Z",
    "active": true,
    "session_status": "waiting for an answer in its own session",
@@ -592,6 +601,7 @@
     }
    ],
    "has_session": true,
+   "in_crm_team": false,
    "last_activity": null,
    "active": false,
    "session_status": null,
@@ -623,6 +633,7 @@
     }
    ],
    "has_session": true,
+   "in_crm_team": false,
    "last_activity": null,
    "active": false,
    "session_status": null,
@@ -654,6 +665,7 @@
     }
    ],
    "has_session": true,
+   "in_crm_team": false,
    "last_activity": null,
    "active": false,
    "session_status": null,
@@ -733,6 +745,7 @@
     }
    ],
    "has_session": true,
+   "in_crm_team": true,
    "last_activity": "2026-12-01T12:56:31+00:00",
    "active": true,
    "session_status": "waiting for an answer in its own session",
@@ -823,6 +836,7 @@
    ],
    "wired": [],
    "has_session": true,
+   "in_crm_team": false,
    "last_activity": "2026-11-25T18:50Z",
    "active": true,
    "session_status": "archived",
@@ -833,7 +847,6 @@
    ],
    "session_branch": "work/crm.dev.a",
    "pushed": [
-    "AgentiCCells__Cell__Email@work/crm.dev.a",
     "Site__Tool__CRM@dev"
    ],
    "name_check": {
@@ -917,6 +930,7 @@
     }
    ],
    "has_session": true,
+   "in_crm_team": false,
    "last_activity": "2026-12-01T11:09:14+00:00",
    "active": true,
    "session_status": null,
@@ -1006,6 +1020,7 @@
     }
    ],
    "has_session": true,
+   "in_crm_team": false,
    "last_activity": "2026-11-29T21:26:36+00:00",
    "active": true,
    "session_status": null,
@@ -1080,6 +1095,7 @@
     }
    ],
    "has_session": true,
+   "in_crm_team": false,
    "last_activity": "2026-11-29T21:26:32+00:00",
    "active": true,
    "session_status": null,
@@ -1178,6 +1194,7 @@
     }
    ],
    "has_session": true,
+   "in_crm_team": false,
    "last_activity": "2026-12-01T07:20:44+00:00",
    "active": true,
    "session_status": null,

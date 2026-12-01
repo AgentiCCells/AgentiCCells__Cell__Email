@@ -44,3 +44,9 @@ test('archived sessions are listed once and left out of the other lists', () => 
   assert.deepEqual(by['Waiting for an answer in their own session'], ['cl-1.crm.llm@P.dinis']);
   assert.ok(!JSON.stringify(items.filter((i) => i.kind !== 'archived')).includes('crm.dev.a'));
 });
+
+test('an agent with a crm/team file is not missing, whichever source wins', () => {
+  const now = Date.parse('2026-12-01T13:00:00Z');
+  const a = { name: 'cl-1.conductor.crm@P.dinis', state: 'active', last_activity: '2026-12-01T12:00Z', source: 'Site__Agent__Conductor area', in_crm_team: true, wired: [{ repo: 'SovereignWebsite/Site__Tool__CRM', branch: 'dev', access: 'push' }], pushed: [], has_session: true, key: { signing_fingerprint: 's' }, name_check: { ok: true, notes: [] } };
+  assert.ok(!cleanup([a], { now }).some((i) => /Missing from crm\/team/.test(i.title)));
+});
