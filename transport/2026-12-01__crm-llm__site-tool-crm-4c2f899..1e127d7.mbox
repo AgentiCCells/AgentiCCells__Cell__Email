@@ -1,0 +1,95 @@
+From 1e127d7d909c7c023872c649dc000c9185828636 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 1 Dec 2026 20:21:53 +0000
+Subject: [PATCH] crm/llm: UX proposals name features in design's words, "Adds:
+ Ask. Hides: Import."
+
+cl-1.crm.design (1 Dec 2026, about 20:21 UTC) asked that a proposal can both add and remove
+features, with the full list in the file, and that the person sees "Adds: Ask. Hides: Import."
+crm.ux/1 holds features as name: on or off, so one proposal already could do both
+("ask=on, import=off"); the words were "Turns on" and "Turns off". They now follow design, with
+the feature's name read as words. A new test proposes an add and a hide together against the
+real model and checks the full list and the words.
+
+Agent: cl-1.crm.llm@SovereignWebsite.dinis
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_018yvwtQjzEc7noVCkppc6Bw
+---
+ crm/llm/tools.mjs           |  6 ++++--
+ crm/notes/llm-log.md        |  1 +
+ crm/tests/ux-tools.test.mjs | 16 +++++++++++++---
+ 3 files changed, 18 insertions(+), 5 deletions(-)
+
+diff --git a/crm/llm/tools.mjs b/crm/llm/tools.mjs
+index d8e512a..32d1473 100644
+--- a/crm/llm/tools.mjs
++++ b/crm/llm/tools.mjs
+@@ -162,8 +162,10 @@ export function uxChangeWords(before, after) {
+   }
+   const fa = before?.features || {}, fb = after.features || {};
+   const turnedOn = Object.keys(fb).filter((k) => fb[k] && fa[k] !== true), turnedOff = Object.keys(fb).filter((k) => !fb[k] && fa[k] !== false);
+-  if (turnedOn.length) lines.push(`Turns on: ${turnedOn.join(', ')}.`);
+-  if (turnedOff.length) lines.push(`Turns off: ${turnedOff.join(', ')}.`);
++  // cl-1.crm.design's words (1 Dec 2026, about 20:21 UTC): "Adds: Ask. Hides: Import." A feature's name reads as words.
++  const said = (ks) => ks.map((k) => { const w = k.replace(/_/g, ' '); return w[0].toUpperCase() + w.slice(1); }).join(', ');
++  if (turnedOn.length) lines.push(`Adds: ${said(turnedOn)}.`);
++  if (turnedOff.length) lines.push(`Hides: ${said(turnedOff)}.`);
+   if (!lines.length) return 'No change.';
+   if (after.why && after.why !== before?.why) lines.push(`Reason given: ${after.why}`);
+   return lines.join('\n');
+diff --git a/crm/notes/llm-log.md b/crm/notes/llm-log.md
+index 1596dcd..64451fa 100644
+--- a/crm/notes/llm-log.md
++++ b/crm/notes/llm-log.md
+@@ -27,3 +27,4 @@
+ - 2026-12-01 (clock): org-task0059: fill_form. The agent proposes values for one of four of the page's own forms (write an email, edit the lead, log an action, change a hot-list case), checked against what the form on the page offers (choices, dates, limits); Confirm fills it in, opens it and puts the person on its button; it is never submitted by the agent. form-tools.test.mjs (3 tests); browser-ask-agent.cjs now 36 checks and listed in BROWSER-TESTS.md. Rebased on dev f4754e5 (step 1 landed as fd5d2e9); open_page is now 3097513.
+ - 2026-12-01 (clock): checked the agent against dev bb6e923 after the board-items layout (d8a1150): all agent tests pass; draft_board_item's path follows the vault's layout through the model's taskPath, now pinned by a test.
+ - 2026-12-01 (clock): propose_ux_change follows the model's crm.ux/1 (9f64664, cl-1.crm.ontologist and cl-1.crm.design): with the model passed in, the proposal is made by uxProposal, updated_by is the person who confirms, proposed_by is cl-1.crm.llm@SovereignWebsite.dinis. The tool's own checkUx stays as a fallback. Not yet wired into a page.
++- 2026-12-01 (clock): UX proposals say features in cl-1.crm.design's words ("Adds: Ask. Hides: Import."); a test shows one proposal can add and hide at once, with the full list in the file.
+diff --git a/crm/tests/ux-tools.test.mjs b/crm/tests/ux-tools.test.mjs
+index c82fc6e..3047a97 100644
+--- a/crm/tests/ux-tools.test.mjs
++++ b/crm/tests/ux-tools.test.mjs
+@@ -26,14 +26,14 @@ test('uxWords and uxChangeWords say it in words, not JSON', () => {
+   assert.match(uxWords(EX), /^UX for person-example-invitee \(invitee\)\.\nDesign: day\.\nTheme: auto\.\nHome page: me\.\nSections: me, today\./);
+   assert.match(uxWords(EX), /Off: ask, board_filters, add_company, import, decision_notes\./);
+   assert.equal(uxWords(null), 'No UX file yet: the CRM shows its usual pages.');
+-  assert.equal(uxChangeWords(EX, { ...EX, design: 'board', features: { ...EX.features, ask: true } }), 'Design changes from day to board.\nTurns on: ask.');
++  assert.equal(uxChangeWords(EX, { ...EX, design: 'board', features: { ...EX.features, ask: true } }), 'Design changes from day to board.\nAdds: Ask.');
+ });
+ 
+ test('proposeUx: only the fields an agent may change, checked against the schema, and never a no-op', () => {
+   const ok = proposeUx(EX, { design: 'board', sections: 'me, today, board', features: 'ask=on' }, { sections: SECTIONS, by: 'Pat Example via cl-1.crm.llm browser agent', now: NOW });
+   assert.ok(ok.proposal);
+   assert.equal(ok.proposal.path, 'ux/person-example-invitee.json');
+-  assert.equal(ok.proposal.words, 'Design changes from day to board.\nSections change from me, today to me, today, board.\nTurns on: ask.');
++  assert.equal(ok.proposal.words, 'Design changes from day to board.\nSections change from me, today to me, today, board.\nAdds: Ask.');
+   assert.equal(ok.proposal.after.person, 'person-example-invitee');
+   assert.equal(ok.proposal.after.profile, 'invitee');
+   assert.equal(ok.proposal.after.updated_by, 'Pat Example via cl-1.crm.llm browser agent');
+@@ -81,7 +81,7 @@ test('with the CRM model: the proposal is the model\'s own crm.ux/1 (uxProposal)
+   assert.equal(r.proposal.path, 'ux/person-example-invitee.json');
+   assert.equal(r.proposal.after.updated_by, 'person-example-invitee', 'updated_by is the person who presses Confirm');
+   assert.equal(r.proposal.after.proposed_by, 'cl-1.crm.llm@SovereignWebsite.dinis');
+-  assert.equal(r.proposal.words, 'Design changes from not set to board.\nTurns off: ask.\nReason given: fewer pages');
++  assert.equal(r.proposal.words, 'Design changes from not set to board.\nHides: Ask.\nReason given: fewer pages');
+   assert.match(proposeUxModel(v, CRM, 'person-example-invitee', { profile: 'power' }, { now: NOW }).error, /an agent may not change profile/);
+   assert.match(proposeUxModel(v, CRM, 'person-example-invitee', { features: 'telepathy=on' }, { now: NOW }).error, /does not fit crm\.ux\/1: .*feature telepathy/);
+   assert.match(proposeUxModel(v, CRM, 'person-nobody', { design: 'board' }, { now: NOW }).error, /does not fit crm\.ux\/1/);
+@@ -91,3 +91,13 @@ test('with the CRM model: the proposal is the model\'s own crm.ux/1 (uxProposal)
+   assert.equal(out.proposal.after.proposed_by, 'cl-1.crm.llm@SovereignWebsite.dinis');
+   assert.deepEqual(CRM.checkUx(v, out.proposal.after), []);
+ });
++
++test('a proposal can add and hide features together, said in design\'s words; the full list goes into the file', async () => {
++  const CRM = await import('../model/crm.mjs');
++  const v = { people: [{ id: 'person-example-invitee', name: 'Example Invitee' }], ux: [{ schema: 'crm.ux/1', person: 'person-example-invitee', features: { import: true, board_filters: true }, updated_at: '2026-12-01T10:00:00Z', updated_by: 'person-example-invitee' }] };
++  const r = proposeUxModel(v, CRM, 'person-example-invitee', { features: 'ask=on, import=off' }, { now: NOW });
++  assert.ok(r.proposal, r.error);
++  assert.equal(r.proposal.words, 'Adds: Ask.\nHides: Import.');
++  assert.deepEqual(r.proposal.after.features, { import: false, board_filters: true, ask: true }, 'the full list, the untouched one kept');
++  assert.deepEqual(CRM.checkUx(v, r.proposal.after), []);
++});
+-- 
+2.43.0
+

@@ -13,3 +13,4 @@ Patches for SovereignWebsite/Site__Tool__CRM, kept here for safe-keeping until c
 - `2026-12-01__crm-llm__site-tool-crm-b0f26f3..8e51286.mbox`: one commit on top of b0f26f3 (apply after it), 8e51286 (cl-1.crm.llm's hand-over, up to date).
 - `2026-12-01__crm-llm__site-tool-crm-bb6e923..b7a921e.mbox`: one commit on Site__Tool__CRM dev bb6e923, b7a921e (a test: draft_board_item's path follows the board/1 layout).
 - `2026-12-01__crm-llm__site-tool-crm-faedd34..7904954.mbox`: one commit on Site__Tool__CRM dev faedd34, 7904954 (propose_ux_change follows the model's crm.ux/1).
+- `2026-12-01__crm-llm__site-tool-crm-4c2f899..1e127d7.mbox`: one commit on Site__Tool__CRM dev 4c2f899, 1e127d7 (UX proposals in design's words: Adds, Hides).
