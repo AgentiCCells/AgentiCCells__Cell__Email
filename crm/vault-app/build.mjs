@@ -1,7 +1,7 @@
 // Build the CRM vault app: crm/vault-app/app.html with crm/model/crm.mjs inlined (so the app and the CRM tool site
 // read a vault the same way) and a made-up demo inlined for when the page is opened outside a vault. Writes
 // <out>/index.html and <out>/app.json. Use: node crm/vault-app/build.mjs [out] (default crm/_build/vault-app).
-// The demo comes from crm/site/demo/twin.json (synthetic, generator seed 20261123) without its mail messages, plus a few
+// The demo comes from crm/site/demo/twin.json (synthetic, generator seed 20261123), mail included so follow-ups work, plus a few
 // made-up actions, a key, an outbox draft and its approval, so every viewer has something to show.
 // By cl-1.crm.vault-app@SovereignWebsite.dinis, 2026-12-01. Apache-2.0.
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
@@ -20,7 +20,7 @@ export function demoFiles() {
   const twin = JSON.parse(readFileSync(join(ROOT, 'crm/site/demo/twin.json'), 'utf8'));
   if (twin.synthetic !== true) throw new Error('the demo bundle is not marked synthetic');
   const files = {};
-  for (const [p, t] of Object.entries(twin.files)) if (!p.startsWith('mail/raw/') && !p.startsWith('mail/clean/')) files[p] = t;
+  for (const [p, t] of Object.entries(twin.files)) files[p] = t;
   const j = (o) => JSON.stringify(o, null, 2) + '\n';
   const m = JSON.parse(files['manifest.json']);
   files['manifest.json'] = j({ ...m, name: 'Example CRM (demo)' });

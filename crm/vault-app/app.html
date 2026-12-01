@@ -83,7 +83,7 @@ const CRM = (() => {
 const DEMO = /*__DEMO__*/{};
 
 // ---------- reading the vault ----------
-const READ_PREFIXES = ['manifest.json', 'crm/', 'orgs/', 'people/', 'drafts/', 'sent/', 'mail/mailbox.json', 'mail/threads/'];
+const READ_PREFIXES = ['manifest.json', 'crm/', 'orgs/', 'people/', 'drafts/', 'sent/', 'mail/mailbox.json', 'mail/threads/', 'mail/raw/messages/', 'mail/clean/messages/'];
 const norm = (p) => String(p || '').replace(/^\/+/, '');
 const hasSg = () => typeof window.sg !== 'undefined' && window.sg && window.sg.vfs && typeof window.sg.vfs.list === 'function';
 const isDir = (e) => e && (e.dir === true || /dir|folder|tree/i.test(String(e.type || '')) || String(e.path || '').endsWith('/'));
@@ -302,7 +302,7 @@ function inboxPanel(list) {
 }
 
 // ---------- state and routing (in-page; never assigns location.hash) ----------
-let V = null, ALL = [], FOLDERS = {}, ORG_FOLDERS = {}, ERRORS = [], DEMO_MODE = false, route = { view: 'overview' }, trail = [];
+let NOW = Date.now(), V = null, ALL = [], FOLDERS = {}, ORG_FOLDERS = {}, ERRORS = [], DEMO_MODE = false, route = { view: 'overview' }, trail = [];
 const byId = (list, id, key = 'id') => list.find((x) => x[key] === id) || null;
 const orgName = (id) => byId(V.orgs, id)?.name || id || '';
 const personName = (id) => byId(V.people, id)?.name || id || '';
@@ -317,6 +317,7 @@ const VIEWS = [
   ['people', 'People', () => V.people.length],
   ['orgs', 'Companies', () => V.orgs.length],
   ['leads', 'Leads', () => V.leads.length],
+  ['followups', 'Follow-ups', () => CRM.followUps(V, NOW).length],
   ['actions', 'Actions', () => (V.actions || []).length],
   ['keys', 'Keys', () => (V.keys || []).length],
   ['onboarding', 'Onboarding', () => (V.onboarding || []).length],
@@ -327,7 +328,7 @@ const VIEWS = [
 // The menu from the vault's manifest (manifest.sections, the CRM site's ids; CRM.sectionsFor). Only when the vault lists
 // sections: those come first, in its order and with its titles, mapped to this page's viewers (ids it has no viewer for
 // are skipped); then, under More, any other viewer with records, and All files. Without sections the page keeps its own menu.
-const SECTION_VIEW = { today: 'overview', board: 'leads', hot: 'onboarding', 'follow-ups': 'actions', contacts: 'people', people: 'people', outbox: 'drafts', inbox: 'inbox', files: 'files' };
+const SECTION_VIEW = { today: 'overview', board: 'leads', hot: 'onboarding', 'follow-ups': 'followups', contacts: 'people', people: 'people', outbox: 'drafts', inbox: 'inbox', files: 'files' };
 function menu() {
   const m = V.manifest || {}, byView = new Map(VIEWS.map((x) => [x[0], x]));
   if (!Array.isArray(m.sections) || !m.sections.some((x) => x && SECTION_VIEW[x.id])) return { main: VIEWS, more: [] };
@@ -432,6 +433,12 @@ const VIEW_FNS = {
     const rows = [...V.leads].sort((a, b) => V.stages.findIndex((s) => s.id === a.stage) - V.stages.findIndex((s) => s.id === b.stage) || String(a.next_step_due || '9').localeCompare(String(b.next_step_due || '9')));
     return h('div', {}, h('h2', {}, 'Leads'), table([['Company', (l) => toOrg(l.org)], ['Stage', (l) => stageName(l.stage)], ['Owner', (l) => l.owner || ''], ['Next step', (l) => l.next_step || ''], ['Due', (l) => l.next_step_due || ''], ['Updated', (l) => day(l.updated_at)]], rows, 'No leads yet.'));
   },
+  followups() {
+    const rows = CRM.followUps(V, NOW);
+    return h('div', {}, h('h2', {}, 'Follow-ups'),
+      h('p', { class: 'note' }, `Where we reached out last (by email, or a logged email, LinkedIn message, call or meeting) and there has been no reply in ${CRM.FOLLOW_UP_DAYS} days or more. The same list as the CRM site's.`),
+      table([['Days', (f) => String(f.days)], ['Company', (f) => toOrg(f.org)], ['Person', (f) => toPerson(f.person)], ['What we sent', (f) => unsecret(f.subject || '')], ['Sent', (f) => day(f.sent)]], rows, 'Nothing is waiting on a reply.'));
+  },
   actions() { return h('div', {}, h('h2', {}, 'Actions'), actionsTable([...(V.actions || [])].sort((a, b) => String(b.at).localeCompare(String(a.at))), true)); },
   keys() {
     return h('div', {}, h('h2', {}, 'Keys'), h('p', { class: 'note' }, 'Verified public keys, by fingerprint. The key codes themselves are not shown here.'),
@@ -512,6 +519,8 @@ async function start() {
   RAWTEXT = files;
   FOLDERS = folders(ALL, 'people'); ORG_FOLDERS = folders(ALL, 'orgs');
   V = CRM.readVault(Object.fromEntries(Object.entries(files).filter(([, t]) => t != null)));
+  // The same clock as the CRM site: a made-up vault's own generated_at, else now.
+  NOW = V.manifest?.synthetic && V.manifest?.generated_at ? Date.parse(V.manifest.generated_at) : Date.now();
   try { ERRORS = [...CRM.checkCrm(V), ...CRM.crmWarnings(V).map((w) => 'Warning: ' + w)]; } catch (e) { ERRORS = ['checks could not run: ' + e.message]; }
   const m = V.manifest || {};
   const name = m.name || (m.schema === 'crm.vault/1' ? 'CRM vault' : 'Vault');

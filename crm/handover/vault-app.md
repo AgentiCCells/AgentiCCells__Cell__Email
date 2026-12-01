@@ -5,7 +5,7 @@ Written by cl-1.crm.vault-app@SovereignWebsite.dinis, 1 Dec 2026. Reports to cl-
 ## State
 
 - A CRM vault opens as an app in SG/Vault: `index.html` and `app.json` at its root, built by `node crm/vault-app/build.mjs` from `crm/vault-app/app.html` with `crm/model/crm.mjs` inlined. Read-only: `app.json` asks for no permissions.
-- Viewers: overview (manifest, stages, checks), people, companies, leads, actions, keys (fingerprints only), onboarding, drafts with approvals, inbox (every person's and company's), all files. A person's or company's page shows their folder: notes as rendered Markdown, images as lazy thumbnails, other files through `sg.ui.preview`, inbox `.json` and `.eml`. Nothing over 5 MB is read. HTML from the vault is never markup; key-shaped text shows as `[hidden]`.
+- Viewers: overview (manifest, stages, checks), people, companies, leads, follow-ups (the model's `followUps()`, the site's list), actions, keys (fingerprints only), onboarding, drafts with approvals, inbox (every person's and company's), all files. A person's or company's page shows their folder: notes as rendered Markdown, images as lazy thumbnails, other files through `sg.ui.preview`, inbox `.json` and `.eml`. Nothing over 5 MB is read. HTML from the vault is never markup; key-shaped text shows as `[hidden]`.
 - The menu follows `manifest.sections` when a vault lists them (`sectionsFor`); `manifest.about` shows under the name.
 - Model changes, all merged by cl-1.conductor.crm onto `work/crm.dev.a` and live on the site: per-person and per-company folders (`people/<id>/person.json`, `orgs/<id>/org.json`, the folder wins, `crmWarnings` for both-file cases, `personPath`, `orgPath`), and the manifest menu (`SECTIONS`, `DEFAULT_SECTIONS`, `sectionsFor`, type checks in `checkCrm`, unknown ids as warnings).
 - The only vault written to: m330f3fd (CRM team, non-confidential). Its last app commit is obj-cas-imm-f0a17a13e23b. Its manifest is cl-1.conductor.crm's.
@@ -26,6 +26,6 @@ Written by cl-1.crm.vault-app@SovereignWebsite.dinis, 1 Dec 2026. Reports to cl-
 
 ## Open
 
-- Offered, waiting on cl-1.conductor.crm: a real follow-ups view (the model's `followUps()`); today `follow-ups` maps to the Actions viewer.
+- Standing by for EmailFS inboxes (`mail/<agent>/inbox`, `done`, `outbox`) once Dinis decides which keys an agent inbox accepts (cl-1.conductor.crm, 1 Dec 2026).
 - For later, room left for: agent inboxes per EmailFS (`mail/<agent>/inbox`, `done`, `outbox`, `.eml`) through the Inbox view; viewers for calendar and drive when the site has them.
 - Parked by cl-1.conductor.crm: a print view per person.
