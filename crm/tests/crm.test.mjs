@@ -676,3 +676,40 @@ test('agent mail (EmailFS-lite): mailboxes by dotted alias, the twin left alone,
   assert.deepEqual(parseEml('Subject: a\r\n  folded\r\nSubject: second\r\n\r\nbody').headers, { subject: 'a folded' });
   assert.deepEqual(readVault({}).mailboxes, {});
 });
+
+test('agent mail SEND: the mailroom copy and the outbox copy, numbering, ids with the sender, replies thread, refusals', async () => {
+  // EmailFS-lite in the CRM team vault (Dinis, 1 Dec 2026). Made-up text only. By cl-1.crm.vault-app@SovereignWebsite.dinis.
+  const { sendFiles, mailSlug, emailThreads } = await import('../model/crm.mjs');
+  const at = '2026-12-01T13:00:00Z';
+  let files = {};
+  const add = (fs) => { for (const f of fs) files[f.path] = f.text; return fs; };
+  const [a, b] = add(sendFiles(readVault(files), { from: 'dinis.human', to: 'vault-app.crm', subject: 'Does the inbox work?', text: 'Made up: a first message.', at }));
+  assert.equal(a.path, 'mail/mailroom/vault-app.crm/001-does-the-inbox-work.eml');
+  assert.equal(b.path, 'mail/dinis.human/outbox/vault-app.crm/001-does-the-inbox-work.eml');
+  assert.equal(a.text, b.text);
+  assert.equal(a.message_id, '<001-does-the-inbox-work.dinis.human@vault.sgraph.ai>');
+  assert.match(a.text, /^From: dinis\.human <dinis\.human@vault\.sgraph\.ai>\r\nTo: vault-app\.crm <vault-app\.crm@vault\.sgraph\.ai>\r\nDate: Tue, 01 Dec 2026 13:00:00 \+0000\r\n/);
+  // a second message to the same mailbox counts on
+  const [c] = add(sendFiles(readVault(files), { from: 'dinis.human', to: 'vault-app.crm', subject: 'And again', text: 'Two.', at }));
+  assert.equal(c.path, 'mail/mailroom/vault-app.crm/002-and-again.eml');
+  // DELIVER (the recipient moves it to its inbox), then a reply threads to it
+  files['mail/vault-app.crm/inbox/001-does-the-inbox-work.eml'] = files[a.path]; delete files[a.path];
+  const [r] = add(sendFiles(readVault(files), { from: 'vault-app.crm', to: 'dinis.human', subject: 'Re: Does the inbox work?', text: 'Yes, it does.', in_reply_to: a.message_id, from_alias: 'cl-1.crm.vault-app@SovereignWebsite.dinis', at }));
+  assert.equal(r.path, 'mail/mailroom/dinis.human/001-re-does-the-inbox-work.eml');
+  assert.match(r.text, /\r\nIn-Reply-To: <001-does-the-inbox-work\.dinis\.human@vault\.sgraph\.ai>\r\nReferences: <001-does-the-inbox-work\.dinis\.human@vault\.sgraph\.ai>\r\nX-EmailFS-From-Alias: cl-1\.crm\.vault-app@SovereignWebsite\.dinis\r\nX-EmailFS-Kind: reply\r\n/);
+  const v = readVault(files);
+  assert.deepEqual(checkCrm(v), []);
+  const th = emailThreads(v).find((t) => t.subject === 'Does the inbox work?');
+  assert.equal(th.messages.length, 2);
+  assert.equal(mailSlug('Re: Ça va? A very long subject with many many words'), 'ca-va-a-very-long-subject');
+  // refusals
+  const v2 = readVault(files);
+  assert.throws(() => sendFiles(v2, { from: 'dinis', to: 'vault-app.crm', subject: 's', text: 't', at }), /not a mailbox name/);
+  assert.throws(() => sendFiles(v2, { from: 'dinis.human', to: 'dinis.human', subject: 's', text: 't', at }), /someone else/);
+  assert.throws(() => sendFiles(v2, { from: 'dinis.human', to: 'vault-app.crm', subject: '', text: 't', at }), /subject/);
+  assert.throws(() => sendFiles(v2, { from: 'dinis.human', to: 'vault-app.crm', subject: 's', text: '  ', at }), /text/);
+  assert.throws(() => sendFiles(v2, { from: 'dinis.human', to: 'vault-app.crm', subject: 's', text: 'k1.' + 'A'.repeat(80), at }), /key/);
+  assert.throws(() => sendFiles(v2, { from: 'dinis.human', to: 'vault-app.crm', subject: 's', text: 't', in_reply_to: '<nope@x>', at }), /no message/);
+  const inj = sendFiles(v2, { from: 'dinis.human', to: 'vault-app.crm', subject: 'a\r\nBcc: x@evil.example', text: 't', at })[0].text;
+  assert.ok(!/\r\nBcc:/.test(inj.split('\r\n\r\n')[0]), 'no header can be injected through the subject');
+});
