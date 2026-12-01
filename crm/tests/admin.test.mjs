@@ -37,6 +37,6 @@ test('pages escape data and every page has its share tags and a next line', () =
     assert.ok(!html.includes(evil), p);
     for (const tag of ['og:title', 'og:description', 'og:image', 'og:url', 'twitter:card', 'twitter:image']) assert.ok(html.includes(tag), `${p} ${tag}`);
     assert.match(html, /<p class="next"><strong>Next:<\/strong>/, p);
-    assert.ok(!html.includes('—'), `${p} has an em dash`);
+    assert.ok(!html.includes(String.fromCharCode(0x2014)), `${p} has an em dash`);
   }
 });
