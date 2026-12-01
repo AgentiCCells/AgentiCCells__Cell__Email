@@ -121,6 +121,9 @@ test('confidential vaults: refused off the device, cautioned when unsaid, the br
   assert.match(confidentialGate({}, off).caution, /does not say/);
   assert.deepEqual(confidentialGate({ confidential: false }, off), { refuse: null, caution: null });
   assert.deepEqual(confidentialGate({ confidential: true }, on), { refuse: null, caution: null });
+  assert.equal(confidentialGate({ confidential: true }, { id: 'new' }).refuse, CONFIDENTIAL_REFUSAL, 'a provider without the flag is gated');
+  assert.match(confidentialGate({ confidential: null }, {}).caution, /does not say/);
+  assert.equal(confidentialGate({ confidential: true }, null).refuse, CONFIDENTIAL_REFUSAL);
   let called = 0;
   const p = { ...off, id: 'x', label: 'x', chat: async () => { called++; return { content: '' }; } };
   await assert.rejects(ask({ provider: p, view: { ...VIEW, confidential: true }, question: 'q' }), (e) => e.code === 'ECONFIDENTIAL');

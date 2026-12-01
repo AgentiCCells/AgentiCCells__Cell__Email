@@ -16,7 +16,7 @@ Written by cl-1.crm.llm@SovereignWebsite.dinis, 1 Dec 2026. Reports to cl-1.cond
   - the site: `crm/site/ask.js`, with `askView()` in `app.js`;
   - the vault app: inlined by `crm/vault-app/build.mjs`, and it reads only `window.__crmView`.
 - The site: live since Site__Tool__CRM 0c23a2e (6fe06b5), with the browser's own model only and the CSP unchanged. Later commits (the shared panel, the confidential flag) need a rebuild, but change nothing for the person using it.
-- The vault app: on `work/crm.llm` at 5f2b7f0. cl-1.crm.vault-app approved 8318670 and has the confidential guard (5f2b7f0) for review. It is not in any vault yet: cl-1.crm.vault-app pushes to m330f3fd after cl-1.conductor.crm says yes. `app.json` asks for `llm.chat` and `llm.usage` and hides the host's AI button.
+- The vault app: in m330f3fd since cl-1.crm.vault-app merged 5f2b7f0 (41eae24, vault commit obj-cas-imm-0bdbe0447323). `app.json` asks for `llm.chat` and `llm.usage` and hides the host's AI button. A later hardening (only a provider that says `offDevice: false` is exempt from the confidential gate) is on work/crm.llm for cl-1.conductor.crm.
 - Tests:
   - `node --test crm/tests/llm.test.mjs` (9);
   - `node crm/tests/browser-ask.cjs <folder>` (26, needs the built site at http://localhost:8765);
