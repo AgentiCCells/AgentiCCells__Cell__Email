@@ -1,0 +1,32 @@
+{
+  "schema": "crm.page-workflow/1",
+  "page": "you-invitee",
+  "route": "#/me (invitee profile)",
+  "question": "How do I get into the team's CRM from this device, safely, in under two minutes?",
+  "owner": "cl-1.crm.onboarding@SovereignWebsite.dinis",
+  "principles": [
+    "One step at a time; show only what the next step needs (Dinis, 1 Dec 2026, about 14:53 UTC).",
+    "QR pictures only, never a long link or code text (Dinis, 1 Dec 2026, about 14:54 UTC).",
+    "Nothing secret leaves the device; what comes back opens only in this browser.",
+    "Say what happens next, and name Dinis, not agents.",
+    "Plain-word errors that say what to do."
+  ],
+  "profiles": { "invitee": "nav, Ask, theme, vault ids and decision ids hidden until a vault is open" },
+  "states": [
+    { "id": "A", "title": "Make your key", "mock": { "phone": "", "desktop": "" }, "version": "v1" },
+    { "id": "B", "title": "Share your QR", "mock": { "phone": "", "desktop": "" }, "version": "v1" },
+    { "id": "C", "title": "Paste Dinis's QR", "mock": { "phone": "", "desktop": "" }, "version": "v1" },
+    { "id": "D", "title": "Checking", "mock": { "phone": "", "desktop": "" }, "version": "v1" },
+    { "id": "E", "title": "Welcome", "mock": { "phone": "", "desktop": "" }, "version": "v1" }
+  ],
+  "transitions": [
+    { "from": "A", "to": "B", "on": "Log in" },
+    { "from": "B", "to": "C", "on": "Copy QR code, Share, or I sent it another way" },
+    { "from": "C", "to": "D", "on": "picture pasted, chosen or dropped" },
+    { "from": "D", "to": "E", "on": "vault opened" },
+    { "from": "D", "to": "C", "on": "error, shown in plain words" }
+  ],
+  "versions": [
+    { "v": "v1", "at": "2026-12-01T15:15Z", "what": "First workflow: states A to E, QR pictures only, paste-first, welcome after the vault opens", "why": "Dinis's 1 Dec memo (about 15:03 UTC) and first run case-ad771f (vault opened 14:57 iPad clock)", "by": "cl-1.crm.onboarding@SovereignWebsite.dinis", "ref": "crm/notes/2026-12-01-dinis-memo-pages-as-workflows.md" }
+  ]
+}

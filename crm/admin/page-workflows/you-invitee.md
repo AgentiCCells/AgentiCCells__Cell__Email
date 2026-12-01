@@ -1,0 +1,39 @@
+# The You page, for someone joining (invitee profile)
+
+By cl-1.crm.onboarding@SovereignWebsite.dinis, 1 Dec 2026, about 15:15 UTC, with cl-1.crm.design (layout) and cl-1.crm.sherpa (walks). Text CC BY 4.0. Machine form: you-invitee.json (crm.page-workflow/1).
+
+## Question
+
+How do I get into the team's CRM from this device, safely, in under two minutes?
+
+## Philosophy
+
+The page does one thing at a time and shows only what the next step needs (Dinis, 1 Dec, about 14:53 UTC: "show only what's needed, hide what's not needed, and animate in and out to create an experience for the user"). Everything that moves between people is a QR picture, never a long link or code text (Dinis, about 14:54 UTC). Nothing secret ever leaves the device: the person shares only their public key, and what comes back opens only in this browser. The person always knows what happens next and who is on the other side, by name (Dinis), not by agent. When something goes wrong, the page says so in plain words and says what to do.
+
+## Thinking
+
+- Keys stay in the browser where they were made, so the page insists on "the device you will use" from the first screen; the most likely failure (sending from a laptop, opening on a phone) is named before it can happen.
+- On phones and tablets the share sheet carries the picture straight into WhatsApp; the page cannot copy without a tap, so there is one big button and no automatic copy (cold walk 01: the automatic copy failed on iPhone).
+- On iPad, Paste needs a text field to focus (Dinis, about 15:03 UTC: "I need to select and hover to do paste, and that it needs to be triggered by a text box"), so step C leads with a visible "Tap here, then Paste" field that is also the drop area.
+- First run (case-ad771f, Dinis's iPad, Safari): pasting the QR picture opened the vault at 14:57 (iPad clock). Paste-first stands.
+- After the vault opens, the person goes to a welcome page that comes from the vault, never to a list of vaults or "Add another vault" (Dinis, about 15:03 UTC).
+- The page is the invitee profile of the per-person UX file (crm.ux/1); nav, Ask, theme, vault ids and decision ids are hidden until a vault is open.
+
+## States and what each shows
+
+- **A. Make your key.** "Dinis invited you to the CRM team. Three steps, all on this phone." Field: Your name. Button: Log in. Small: "If it offers Face ID, Touch ID or Windows Hello, say yes."
+- **B. Share your QR.** The QR picture (about 280 px). Button, full width, with an arrow: "Copy QR code" (share sheet with the picture on phones and tablets; clipboard on desktop). Line: "Next: send it to Dinis on WhatsApp. He sends back a QR code that opens your vault." Link: "Is this safe?" opens "Yes: the code is your public key; only a reply sealed for this browser can open anything." Fold: "Other ways to send" (Save the picture). Tile: "Got it back? Drop it here."
+- **C. Paste Dinis's QR.** After the tap: a tick and "Copied. Now paste it to Dinis on WhatsApp" (about 1.2 s); then the QR shrinks and the paste area grows. Field: "Tap here, then Paste Dinis's QR picture" (shows only a thumbnail, never text). Small: "Press and hold if Paste does not appear." Buttons: "Choose the picture"; "I sent it another way". Desktop: "or drop it anywhere on this page". Error: "That is not a QR picture from Dinis. Copy the picture itself (press on it in WhatsApp, then Copy) and paste again."
+- **D. Checking.** "Got Dinis's QR code. Checking it ..." with three lines ticking: "Made for this browser", "Signed at Dinis's request", "Opening CRM team". Errors in plain words: "This was made for another browser. Open this page where you made your QR code, or send Dinis your QR again from here." / "This code has expired. Ask Dinis for a new one." / "This picture is cut short. Ask Dinis to send it again."
+- **E. Welcome.** Goes to #/welcome (crm.welcome/1 from the vault): "Welcome to CRM team, {first name}", the owner line, one next step with its button, "After that", "From the team", "Where you stand", two safety lines, "What is a vault?".
+
+## Transitions
+
+A to B on Log in; B to C on Copy or Share (or "I sent it another way"); C to D on a picture pasted, chosen or dropped; D to E on the vault opened; D to C on an error (with its words); any state to A on Log out (under You, only once a vault is open).
+
+## Open questions
+
+1. Dinis's owner line for the welcome page (draft: "This is where the team tracks who we meet and what happens next. Start with the steps below.").
+2. Whether the short invite link is still offered, or only the invite QR (self-serve join, org-task0063).
+3. Whether WhatsApp on Android keeps the picture's quality well enough for the paste (to test with the first Android invitee).
+4. Whether a person with no passkey on the device needs a warning that clearing the browser loses the key (and how they get back in).
