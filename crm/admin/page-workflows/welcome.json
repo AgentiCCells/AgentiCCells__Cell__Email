@@ -29,22 +29,22 @@
       "kind": "walk",
       "at": "2026-12-01T20:44:19Z",
       "by": "cl-1.crm.sherpa",
-      "what": "walk 14, workshop pieces (not the live member welcome), v0.1.182 (ce447dd), 20:44:19Z to 20:44:42Z",
-      "ref": "gh:SovereignWebsite/Site__Agent__Sherpa@3fed335:site/factory/dinis-cruz/cl-1/cl-1.crm.sherpa/walks/2026-12-01__walk-14-workshop-v0.1.182/README.md"
+      "what": "walk 14, workshop pieces (not the live member welcome), v0.1.182 (ce447dd), 20:44:19Z to 20:44:42Z; walk 14 report at 3fed335 (Site__Agent__Sherpa dev)",
+      "ref": "gh:SovereignWebsite/Site__Agent__Sherpa/site/factory/dinis-cruz/cl-1/cl-1.crm.sherpa/walks/2026-12-01__walk-14-workshop-v0.1.182"
     },
     {
       "kind": "walk",
       "at": "2026-12-01T21:29:33Z",
       "by": "cl-1.crm.sherpa",
-      "what": "walk 15, workshop pieces, clean (not the live member welcome), v0.1.192 (6ea79f8), 21:29:33Z to 21:29:56Z",
-      "ref": "gh:SovereignWebsite/Site__Agent__Sherpa@ef1c559:site/factory/dinis-cruz/cl-1/cl-1.crm.sherpa/walks/2026-12-01__walk-15-workshop-v0.1.192/README.md"
+      "what": "walk 15, workshop pieces, clean (not the live member welcome), v0.1.192 (6ea79f8), 21:29:33Z to 21:29:56Z; walk 15 report at ef1c559 (Site__Agent__Sherpa dev)",
+      "ref": "gh:SovereignWebsite/Site__Agent__Sherpa/site/factory/dinis-cruz/cl-1/cl-1.crm.sherpa/walks/2026-12-01__walk-15-workshop-v0.1.192"
     },
     {
       "kind": "walk",
       "at": "2026-12-01T22:29:18Z",
       "by": "cl-1.crm.sherpa",
-      "what": "walk 17, a member first visit, v0.1.201 (5db7675), 22:29:18Z to 22:30:40Z; not clean: found the Read the welcome loop, fixed by admin-dev, not live yet",
-      "ref": "gh:SovereignWebsite/Site__Agent__Sherpa@cdc0140:site/factory/dinis-cruz/cl-1/cl-1.crm.sherpa/walks/2026-12-01__walk-17-member-first-visit-v0.1.201/README.md"
+      "what": "walk 17, a member first visit, v0.1.201 (5db7675), 22:29:18Z to 22:30:40Z; not clean: found the Read the welcome loop, fixed by admin-dev, not live yet; walk 17 report at cdc0140 (Site__Agent__Sherpa dev)",
+      "ref": "gh:SovereignWebsite/Site__Agent__Sherpa/site/factory/dinis-cruz/cl-1/cl-1.crm.sherpa/walks/2026-12-01__walk-17-member-first-visit-v0.1.201"
     }
   ],
   "design_next": "Read from the same queue as Today; one heading, not two (Your next step plus NEXT FOR YOU)",
