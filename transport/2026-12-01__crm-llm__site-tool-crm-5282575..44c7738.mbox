@@ -1,0 +1,77 @@
+From 44c7738406f091b6df3a2824cddeaf1381b66bc5 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 1 Dec 2026 20:49:09 +0000
+Subject: [PATCH] crm/llm: the UX tool's hints come from the model's own lists
+
+propose_ux_change already checks every proposal with the model's uxProposal when the model is
+passed in. The hints it gives the agent (which designs, themes and densities exist) still came
+from this file's own copies. They now come from the model's UX_DESIGNS, UX_THEMES and
+UX_DENSITY, so they follow cl-1.crm.ontologist's patch AN (cl-1.crm.design's names, 20:39 UTC)
+with no further change here. The copies stay only as the fallback without a model. A new test
+checks the hints follow the model, including a stand-in with AN's shorter lists.
+
+Agent: cl-1.crm.llm@SovereignWebsite.dinis
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_018yvwtQjzEc7noVCkppc6Bw
+---
+ crm/llm/tools.mjs           |  6 +++++-
+ crm/notes/llm-log.md        |  1 +
+ crm/tests/ux-tools.test.mjs | 13 +++++++++++++
+ 3 files changed, 19 insertions(+), 1 deletion(-)
+
+diff --git a/crm/llm/tools.mjs b/crm/llm/tools.mjs
+index 32d1473..1f8ae85 100644
+--- a/crm/llm/tools.mjs
++++ b/crm/llm/tools.mjs
+@@ -238,13 +238,17 @@ export function proposeUxModel(v, crm, personId, changes, { proposedBy, now = Da
+ // v and crm (optional): the open vault and the CRM model; with them the proposal is the model's own (proposeUxModel).
+ export function makeBrowserTools({ getPageText, getUx, person = null, sections = null, by = '', hide = (x) => String(x ?? ''), cap = (x) => x, now = () => Date.now(), v = null, crm = null }) {
+   const viaModel = !!(v && typeof crm?.uxProposal === 'function');
++  // What the model is told it may choose: the CRM model's own lists when it is given, so they follow its changes
++  // (cl-1.crm.ontologist's patch AN, cl-1.crm.design's names at 20:39 UTC); this file's copies only as the fallback.
++  const list = (ours, theirs) => (viaModel && Array.isArray(theirs) ? theirs : ours).join('|');
++  const hint = { design: list(UX_ENUMS.design, crm?.UX_DESIGNS), theme: list(UX_ENUMS.theme, crm?.UX_THEMES), density: list(UX_ENUMS.density, crm?.UX_DENSITY) };
+   const out = (t) => cap(hide(t));
+   const tools = [];
+   if (getPageText) tools.push({ name: 'page_view', kind: 'read', about: 'what the page the person is on shows, as its agent view', args: {}, run: async () => out((await getPageText()) || 'This page shows nothing an agent can read.') });
+   if (getUx) {
+     tools.push({ name: 'ux_file', kind: 'read', about: "the person's own UX settings: design, theme, home page, sections, features", args: {}, run: async () => out(uxWords(await getUx())) });
+     tools.push({ name: 'propose_ux_change', kind: 'act', about: "propose a change to the person's own UX settings; they see it in words and confirm or not",
+-      args: { design: { type: 'string', about: UX_ENUMS.design.join('|') }, theme: { type: 'string', about: UX_ENUMS.theme.join('|') }, home: { type: 'string', about: 'a page id' }, sections: { type: 'string', about: `comma-separated page ids${sections ? ` from: ${sections.join(', ')}` : ''}` }, features: { type: 'string', about: 'name=on or name=off, comma-separated' }, density: { type: 'string', about: UX_ENUMS.density.join('|') }, why: { type: 'string', about: 'one short reason, at most 200 characters' } },
++      args: { design: { type: 'string', about: hint.design }, theme: { type: 'string', about: hint.theme }, home: { type: 'string', about: 'a page id' }, sections: { type: 'string', about: `comma-separated page ids${sections ? ` from: ${sections.join(', ')}` : ''}` }, features: { type: 'string', about: 'name=on or name=off, comma-separated' }, density: { type: 'string', about: hint.density }, why: { type: 'string', about: 'one short reason, at most 200 characters' } },
+       run: async (args) => {
+         const r = viaModel ? proposeUxModel(v, crm, person, args, { now: now() }) : proposeUx(await getUx(), args, { person, sections, by, now: now() });
+         if (r.error) return `Not proposed: ${r.error}.`;
+diff --git a/crm/notes/llm-log.md b/crm/notes/llm-log.md
+index 64451fa..acd9df2 100644
+--- a/crm/notes/llm-log.md
++++ b/crm/notes/llm-log.md
+@@ -28,3 +28,4 @@
+ - 2026-12-01 (clock): checked the agent against dev bb6e923 after the board-items layout (d8a1150): all agent tests pass; draft_board_item's path follows the vault's layout through the model's taskPath, now pinned by a test.
+ - 2026-12-01 (clock): propose_ux_change follows the model's crm.ux/1 (9f64664, cl-1.crm.ontologist and cl-1.crm.design): with the model passed in, the proposal is made by uxProposal, updated_by is the person who confirms, proposed_by is cl-1.crm.llm@SovereignWebsite.dinis. The tool's own checkUx stays as a fallback. Not yet wired into a page.
+ - 2026-12-01 (clock): UX proposals say features in cl-1.crm.design's words ("Adds: Ask. Hides: Import."); a test shows one proposal can add and hide at once, with the full list in the file.
++- 2026-12-01 (clock): propose_ux_change tells the agent the model's own designs, themes and densities (so they follow cl-1.crm.ontologist's patch AN, design's names at 20:39 UTC).
+diff --git a/crm/tests/ux-tools.test.mjs b/crm/tests/ux-tools.test.mjs
+index 3047a97..44a4d1e 100644
+--- a/crm/tests/ux-tools.test.mjs
++++ b/crm/tests/ux-tools.test.mjs
+@@ -101,3 +101,16 @@ test('a proposal can add and hide features together, said in design\'s words; th
+   assert.deepEqual(r.proposal.after.features, { import: false, board_filters: true, ask: true }, 'the full list, the untouched one kept');
+   assert.deepEqual(CRM.checkUx(v, r.proposal.after), []);
+ });
++
++test('with the model, the tool tells the agent the model\'s own designs, themes and densities', async () => {
++  const CRM = await import('../model/crm.mjs');
++  const v = { people: [{ id: 'person-example-invitee' }], ux: [] };
++  const [, , t] = makeBrowserTools({ getPageText: () => 'x', getUx: () => null, person: 'person-example-invitee', v, crm: CRM });
++  assert.equal(t.args.design.about, CRM.UX_DESIGNS.join('|'));
++  assert.equal(t.args.theme.about, CRM.UX_THEMES.join('|'));
++  assert.equal(t.args.density.about, CRM.UX_DENSITY.join('|'));
++  // A stand-in model with other lists (as after patch AN): the hints follow it.
++  const [, , t2] = makeBrowserTools({ getPageText: () => 'x', getUx: () => null, person: 'p', v, crm: { ...CRM, UX_DESIGNS: ['day', 'board'], UX_THEMES: ['auto', 'night'] } });
++  assert.equal(t2.args.design.about, 'day|board');
++  assert.equal(t2.args.theme.about, 'auto|night');
++});
+-- 
+2.43.0
+
