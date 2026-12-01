@@ -14,7 +14,7 @@ const html = fs.readFileSync(file, 'utf8');
 function mockVault() {
   const k1 = (a, b) => 'k1.' + a.repeat(120) + '.' + b.repeat(64) + '.';
   const files = {
-    'manifest.json': JSON.stringify({ schema: 'crm.vault/1', synthetic: false, name: 'CRM team (mock)', owner: 'Team', created_at: '2026-12-01T01:00:00Z', twin: null, confidential: false }),
+    'manifest.json': JSON.stringify({ schema: 'crm.vault/1', synthetic: false, name: 'CRM team (mock)', owner: 'Team', created_at: '2026-12-01T01:00:00Z', twin: null, confidential: false, about: 'The team and its agents (mock)', sections: [{ id: 'people', title: 'The team' }, { id: 'today' }, { id: 'calendar' }, { id: 'inbox' }, { id: 'board' }, { id: 'nope' }] }),
     'crm/stages.json': JSON.stringify({ schema: 'crm.stages/1', stages: [{ id: 'new', name: 'New' }, { id: 'won', name: 'Won' }] }),
     'orgs/o1/org.json': JSON.stringify({ schema: 'crm.org/1', id: 'o1', name: 'Example Org', domain: 'example.org', kind: 'partner' }),
     'orgs/o1/notes/2026-12-01-call.md': '# Call with Example Org\n\nThey want a **pilot**.\n',
@@ -66,9 +66,19 @@ function mockVault() {
     const text = () => p.evaluate(() => document.body.innerText);
     const prose = () => p.evaluate(() => { const c = document.body.cloneNode(true); c.querySelectorAll('pre, script, style').forEach((e) => e.remove()); return c.textContent; });
     let words = '';
-    const nav = (v) => p.click(`nav button:has-text("${v}")`);
+    const VIEW = { Overview: 'overview', People: 'people', Companies: 'orgs', Leads: 'leads', Actions: 'actions', Keys: 'keys', Onboarding: 'onboarding', Drafts: 'drafts', Inbox: 'inbox', 'All files': 'files' };
+    const nav = async (v) => { const b = await p.$(`nav button[data-view="${VIEW[v]}"]`); if (b) await b.click(); return !!b; };
+    if (mode === 'sg') {
+      const menu = await p.$$eval('nav > *', (es) => es.map((e) => (e.tagName === 'SPAN' ? '|' : e.firstChild.textContent)));
+      const want = ['The team', 'Today', 'Inbox', 'Lead board', '|', 'Companies', 'Keys', 'All files'];
+      if (JSON.stringify(menu) !== JSON.stringify(want)) fails.push(`sg@${width}: menu from the manifest is ${menu.join(', ')}, not ${want.join(', ')}`);
+      if (await p.$eval('#about', (e) => e.hidden || e.textContent) !== 'The team and its agents (mock)') fails.push(`sg@${width}: manifest.about not shown`);
+      await nav('Inbox');
+      const heads = await p.$$eval('main h3', (hs) => hs.map((x) => x.textContent));
+      if (!heads.includes('Pat Example') || !heads.includes('Example Org')) fails.push(`sg@${width}: the Inbox view does not gather every inbox (${heads.join(', ')})`);
+    }
     let all = await text(); words += await prose();
-    for (const v of ['People', 'Companies', 'Leads', 'Actions', 'Keys', 'Onboarding', 'Drafts', 'All files', 'Overview']) { await nav(v); all += await text(); words += await prose(); }
+    for (const v of ['People', 'Companies', 'Leads', 'Actions', 'Keys', 'Onboarding', 'Drafts', 'Inbox', 'All files', 'Overview']) { await nav(v); all += await text(); words += await prose(); }
     await nav('People'); await p.click('main table .link'); all += await text(); words += await prose();
     await nav('Keys'); for (const d of await p.$$('main details')) await d.evaluate((e) => { e.open = true; }); all += await text(); words += await prose();
     await nav('All files');

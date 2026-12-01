@@ -17,6 +17,8 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 header{padding:18px 16px 10px;border-bottom:1px solid var(--line);background:var(--panel)}
 header h1{margin:0;font-size:24px;line-height:1.2}
+header .about{margin:4px 0 0;font-size:15px}
+nav .more{align-self:center;color:var(--mute);font-size:12px;margin-left:6px;text-transform:uppercase;letter-spacing:.04em}
 header .sub{color:var(--mute);font-size:13px;margin-top:4px}
 .badge{display:inline-block;font-size:12px;padding:1px 8px;border-radius:10px;background:var(--chip);color:var(--ink);margin-left:6px;vertical-align:middle}
 .badge.warn{background:var(--warn-bg);color:var(--warn)}
@@ -67,7 +69,7 @@ footer{padding:16px;color:var(--mute);font-size:12.5px;text-align:center}
 </style>
 </head>
 <body>
-<header><h1 id="title">CRM vault</h1><div class="sub" id="sub">Loading…</div></header>
+<header><h1 id="title">CRM vault</h1><p class="about" id="about" hidden></p><div class="sub" id="sub">Loading…</div></header>
 <nav id="nav" aria-label="Record types"></nav>
 <main id="main"><p class="note">Reading the vault…</p></main>
 <footer>A CRM vault that shows itself: this page lives inside the encrypted vault and reads only the vault's own files. It writes nothing.</footer>
@@ -288,6 +290,12 @@ function inboxItem(f) {
   });
   return d;
 }
+function inboxes() {
+  const out = [];
+  for (const [id, f] of Object.entries(FOLDERS)) if (f.inbox.length) out.push({ kind: 'person', id, items: f.inbox });
+  for (const [id, f] of Object.entries(ORG_FOLDERS)) if (f.inbox.length) out.push({ kind: 'org', id, items: f.inbox });
+  return out.sort((a, b) => [...b.items].map((x) => x.name).sort().at(-1).localeCompare([...a.items].map((x) => x.name).sort().at(-1)));
+}
 function inboxPanel(list) {
   if (!list.length) return h('p', { class: 'note' }, 'Nothing in the inbox.');
   return h('div', {}, [...list].sort((a, b) => b.name.localeCompare(a.name)).map(inboxItem));
@@ -313,11 +321,31 @@ const VIEWS = [
   ['keys', 'Keys', () => (V.keys || []).length],
   ['onboarding', 'Onboarding', () => (V.onboarding || []).length],
   ['drafts', 'Drafts', () => (V.outbox || []).length + (V.drafts || []).length],
+  ['inbox', 'Inbox', () => inboxes().reduce((n, x) => n + x.items.length, 0)],
   ['files', 'All files', () => ALL.length],
 ];
+// The menu from the vault's manifest (manifest.sections, the CRM site's ids; CRM.sectionsFor). Only when the vault lists
+// sections: those come first, in its order and with its titles, mapped to this page's viewers (ids it has no viewer for
+// are skipped); then, under More, any other viewer with records, and All files. Without sections the page keeps its own menu.
+const SECTION_VIEW = { today: 'overview', board: 'leads', hot: 'onboarding', 'follow-ups': 'actions', contacts: 'people', people: 'people', outbox: 'drafts', inbox: 'inbox', files: 'files' };
+function menu() {
+  const m = V.manifest || {}, byView = new Map(VIEWS.map((x) => [x[0], x]));
+  if (!Array.isArray(m.sections) || !m.sections.some((x) => x && SECTION_VIEW[x.id])) return { main: VIEWS, more: [] };
+  const main = [], used = new Set();
+  for (const s of CRM.sectionsFor(m)) {
+    const view = SECTION_VIEW[s.id];
+    if (!view || used.has(view) || !byView.has(view)) continue;
+    used.add(view); main.push([view, s.title, byView.get(view)[2]]);
+  }
+  const more = VIEWS.filter(([id, , n]) => !used.has(id) && (id === 'files' || (n() || 0) > 0) && id !== 'overview');
+  if (!used.has('overview')) more.unshift(VIEWS[0]);
+  return { main, more };
+}
 function renderNav() {
-  const top = VIEWS.some(([id]) => id === route.view) ? route.view : { person: 'people', org: 'orgs', file: 'files' }[route.view];
-  document.getElementById('nav').replaceChildren(...VIEWS.map(([id, name, n]) => { const c = n(); return h('button', { type: 'button', 'aria-current': id === top ? 'page' : null, onclick: () => { trail = []; route = { view: id }; render(); } }, name, c != null ? h('span', { class: 'n' }, c) : null); }));
+  const all = [...VIEWS], top = all.some(([id]) => id === route.view) ? route.view : { person: 'people', org: 'orgs', file: 'files', draft: 'drafts', checks: 'overview' }[route.view];
+  const btn = ([id, name, n]) => { const c = n(); return h('button', { type: 'button', 'data-view': id, 'aria-current': id === top ? 'page' : null, onclick: () => { trail = []; route = { view: id }; render(); } }, name, c != null ? h('span', { class: 'n' }, c) : null); };
+  const { main, more } = menu();
+  document.getElementById('nav').replaceChildren(...main.map(btn), ...(more.length ? [h('span', { class: 'more' }, 'More'), ...more.map(btn)] : []));
 }
 function render() {
   renderNav();
@@ -420,6 +448,11 @@ const VIEW_FNS = {
       h('h3', {}, 'Approval'), a ? h('div', { class: 'card' }, kv([['Signed by key', h('span', { class: 'mono' }, a.key_fingerprint || '')], ['At', when(a.signed_at)], ['Batch', a.batch_id], ['Draft hash', h('span', { class: 'mono' }, a.draft_sha256 || '')]]), raw(a, 'Raw approval')) : h('p', { class: 'note' }, 'Not signed off.'),
       o.sent ? [h('h3', {}, 'Sent'), h('div', { class: 'card' }, kv([['Sent at', when(o.sent.sent_at)], ['Approved by key', h('span', { class: 'mono' }, o.sent.approved_by_key || '')], ['Simulation', o.sent.simulation ? 'yes' : '']]), raw(o.sent, 'Raw send record'))] : null);
   },
+  inbox() {
+    const boxes = inboxes();
+    return h('div', {}, h('h2', {}, 'Inbox'), h('p', { class: 'note' }, "Every person's and company's inbox, newest first."),
+      boxes.length ? boxes.map((b) => [h('h3', {}, b.kind === 'person' ? toPerson(b.id) : toOrg(b.id)), inboxPanel(b.items)]) : h('p', { class: 'note' }, 'Nothing in any inbox.'));
+  },
   files() {
     let q = '';
     const box = h('div', {});
@@ -484,6 +517,7 @@ async function start() {
   const name = m.name || (m.schema === 'crm.vault/1' ? 'CRM vault' : 'Vault');
   document.title = name;
   document.getElementById('title').replaceChildren(...[name, m.synthetic ? h('span', { class: 'badge warn' }, 'made up') : null, DEMO_MODE ? h('span', { class: 'badge warn' }, 'demo') : null, !V.manifest || !['crm.vault/1', 'crm.demo/1', 'demo.twin/1'].includes(m.schema) ? h('span', { class: 'badge bad' }, 'not marked as a CRM vault') : null].filter(Boolean));
+  if (typeof m.about === 'string' && m.about.trim()) { const ab = document.getElementById('about'); ab.textContent = unsecret(m.about.trim()).slice(0, 200); ab.hidden = false; }
   setSub([m.owner ? 'Owner: ' + m.owner : '', `${V.people.length} people, ${V.orgs.length} companies, ${V.leads.length} leads`, hasSg() ? (sg.app && sg.app.writable === false ? 'read-only view' : '') : ''].filter(Boolean).join(' · '));
   render();
   ready();

@@ -563,3 +563,22 @@ test('companies: orgs/<id>.json or orgs/<id>/org.json, the folder wins, nothing 
   assert.ok(v2.orgs.some((o) => o.id === 'o04'));
   assert.deepEqual(checkCrm(v2), []);
 });
+
+test('sections: the menu from the manifest, with the old menu as the default; about; shape checks', async () => {
+  // Manifest-driven menu, field names agreed with cl-1.conductor.crm on 1 Dec 2026. By cl-1.crm.vault-app@SovereignWebsite.dinis.
+  const { sectionsFor, DEFAULT_SECTIONS, crmWarnings } = await import('../model/crm.mjs');
+  const ids = (m) => sectionsFor(m).map((x) => x.id);
+  assert.deepEqual(ids(null), DEFAULT_SECTIONS);
+  assert.deepEqual(ids({ schema: 'crm.vault/1' }), DEFAULT_SECTIONS);
+  assert.deepEqual(ids({ sections: [] }), DEFAULT_SECTIONS);
+  assert.deepEqual(DEFAULT_SECTIONS, ['today', 'hot', 'board', 'follow-ups', 'contacts', 'people', 'outbox', 'import', 'threads']);
+  const m = { schema: 'crm.vault/1', about: 'The CRM team and its agents', sections: [{ id: 'people', title: 'The team' }, { id: 'inbox' }, { id: 'nope', title: 'x' }, { id: 'people', title: 'Again' }, { id: 'today', title: '  ' }] };
+  assert.deepEqual(sectionsFor(m), [{ id: 'people', title: 'The team' }, { id: 'inbox', title: 'Inbox' }, { id: 'today', title: 'Today' }]);
+  assert.deepEqual(ids({ sections: [{ id: 'nope' }] }), DEFAULT_SECTIONS);
+  const v = readVault({ 'manifest.json': JSON.stringify(m) });
+  assert.deepEqual(checkCrm(v), []);
+  assert.deepEqual(crmWarnings(v), ['manifest: section nope is not one this version knows; it is skipped', 'manifest: section people is listed twice; the first is used']);
+  const bad = readVault({ 'manifest.json': JSON.stringify({ schema: 'crm.vault/1', about: 3, sections: [{ title: 'no id' }, { id: 'people', title: 7 }] }) });
+  assert.deepEqual(checkCrm(bad), ['manifest: about is not text', 'manifest: section 1 has no id', "manifest: section people's title is not text"]);
+  assert.deepEqual(checkCrm(readVault({ 'manifest.json': JSON.stringify({ schema: 'crm.vault/1', sections: 'people' }) })), ['manifest: sections is not a list']);
+});
