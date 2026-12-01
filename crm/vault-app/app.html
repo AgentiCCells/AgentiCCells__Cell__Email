@@ -68,12 +68,32 @@ footer{padding:16px;color:var(--mute);font-size:12.5px;text-align:center}
  .tw td::before{content:attr(data-label);color:var(--mute);font-size:13px}
  .tw td:empty{display:none}
  .tw td:first-child{font-weight:600}}
+/* ---------- Ask panel (cl-1.crm.llm): all its CSS here ---------- */
+header{position:relative}
+.ask-toggle{position:absolute;top:16px;right:16px;font:inherit;font-size:14px;border:1px solid var(--accent);background:transparent;color:var(--accent);border-radius:16px;padding:4px 14px;cursor:pointer}
+.ask{position:fixed;top:0;right:0;bottom:0;width:min(420px,100vw);overflow-y:auto;background:var(--panel);color:var(--ink);border-left:1px solid var(--line);padding:12px 16px 24px;z-index:30;box-shadow:-4px 0 16px rgba(0,0,0,.12)}
+@media (min-width:1100px){body.ask-open header,body.ask-open nav,body.ask-open main,body.ask-open footer{margin-right:420px}}
+.ask [hidden]{display:none!important}
+.ask .small{font-size:13px}.ask .muted{color:var(--mute)}.ask .ok{color:var(--ok)}.ask .warn{color:var(--warn)}
+.ask button{font:inherit;font-size:14px;border:1px solid var(--accent);background:var(--accent);color:var(--accent-ink);border-radius:6px;padding:5px 14px;cursor:pointer}
+.ask button.quiet{background:transparent;color:var(--accent)}.ask button:disabled{opacity:.5;cursor:not-allowed}
+.ask-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.ask-head h2{margin:4px 0;font-size:18px}
+.ask-who{background:var(--chip);padding:6px 8px;border-radius:6px}
+.ask-context{background:var(--chip);padding:8px;border-radius:6px;font-size:12px;max-height:240px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+.ask-form textarea{font:inherit;width:100%;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.ask-buttons{display:flex;gap:8px;margin-top:6px}
+.ask-answers{list-style:none;padding:0}.ask-answers li{border-top:1px solid var(--line);padding:8px 0}
+.ask-q{font-weight:600;margin:0 0 4px}.ask-text{white-space:pre-wrap;margin:0 0 4px}.ask-label{margin:0 0 4px}
+.ask-voice select{font:inherit;max-width:100%}
+@media (max-width:600px){.ask-toggle{top:12px;right:12px}header h1{padding-right:64px}}
+/* ---------- end of the Ask panel's CSS ---------- */
 </style>
 </head>
 <body>
-<header><h1 id="title">CRM vault</h1><p class="about" id="about" hidden></p><div class="sub" id="sub">Loading…</div></header>
+<header><h1 id="title">CRM vault</h1><p class="about" id="about" hidden></p><div class="sub" id="sub">Loading…</div><button type="button" id="ask-toggle" class="ask-toggle" aria-controls="ask" aria-expanded="false">Ask</button></header>
 <nav id="nav" aria-label="Record types"></nav>
 <main id="main"><p class="note">Reading the vault…</p></main>
+<aside id="ask" class="ask" aria-label="Ask a model about this page" hidden></aside>
 <footer>A CRM vault that shows itself: this page lives inside the encrypted vault and reads only the vault's own files. It writes nothing.</footer>
 <script>
 'use strict';
@@ -679,6 +699,33 @@ async function start() {
   render();
   ready();
 }
+// ---------- Ask panel (cl-1.crm.llm): crm/llm/llm.mjs and crm/llm/panel.mjs, inlined at build time ----------
+// Reads only window.__crmView (what the current view shows, already redacted here; llm.mjs hides secrets again). In a vault
+// the question goes through the SG/Vault host's own LLM (sg.llm): the key stays in the host, which asks for consent and keeps
+// the spend cap. Outside a vault only a model built into the browser can be used. Nothing here writes to the vault.
+const LLM = (() => {
+/*__LLM__*/
+})();
+const ASK_PANEL = (() => {
+/*__PANEL__*/
+})();
+(() => {
+  let mounted = null;
+  const mount = () => {
+    const inVault = hasSg() && window.sg.llm && typeof window.sg.llm.chat === 'function';
+    const provider = inVault ? LLM.sgVault(window.sg) : LLM.chromeLocal();
+    const usage = inVault && typeof window.sg.llm.usage === 'function' ? async () => {
+      const u = await window.sg.llm.usage();
+      if (!u) return '';
+      const left = u.remaining && u.remaining.cost != null ? `, $${Number(u.remaining.cost).toFixed(2)} left under the cap` : '';
+      return `This session with the host, its own AI panel included: ${u.calls} call${u.calls === 1 ? '' : 's'}, ${LLM.formatCost({ usd: u.cost, estimated: true })}${left}.`;
+    } : null;
+    return ASK_PANEL.mountAsk({ llm: LLM, provider, usage, getView: () => window.__crmView,
+      noModelHint: inVault ? '' : 'Outside a vault, only a model built into the browser can be used. Open this vault in SG/Vault to ask a model through OpenRouter.' });
+  };
+  window.addEventListener('crm:view', () => { if (!mounted) mounted = mount(); if (mounted) mounted.refresh(); });
+})();
+// ---------- end of the Ask panel ----------
 start().catch((e) => { document.getElementById('main').replaceChildren(h('div', { class: 'msg bad' }, 'Could not read the vault: ' + (e && e.message || e))); setSub(''); ready(); });
 </script>
 </body>

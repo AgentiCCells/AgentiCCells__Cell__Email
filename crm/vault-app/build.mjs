@@ -52,13 +52,16 @@ export function demoFiles() {
 export function buildVaultApp(out = join(ROOT, 'crm/_build/vault-app')) {
   const tpl = readFileSync(join(ROOT, 'crm/vault-app/app.html'), 'utf8');
   const model = inlineModel(readFileSync(join(ROOT, 'crm/model/crm.mjs'), 'utf8'));
+  // The Ask panel (cl-1.crm.llm): llm.mjs and panel.mjs, inlined the same way; inlineModel throws if either gains an import.
+  const llm = inlineModel(readFileSync(join(ROOT, 'crm/llm/llm.mjs'), 'utf8'));
+  const panel = inlineModel(readFileSync(join(ROOT, 'crm/llm/panel.mjs'), 'utf8'));
   const demo = JSON.stringify(demoFiles()).replaceAll('</', '<\\/');
-  if (!tpl.includes('/*__MODEL__*/') || !tpl.includes('/*__DEMO__*/{}') || !tpl.includes('/*__KEYS__*/[]')) throw new Error('app.html lost its placeholders');
+  if (!tpl.includes('/*__MODEL__*/') || !tpl.includes('/*__DEMO__*/{}') || !tpl.includes('/*__KEYS__*/[]') || !tpl.includes('/*__LLM__*/') || !tpl.includes('/*__PANEL__*/')) throw new Error('app.html lost its placeholders');
   const keys = JSON.stringify(teamKeys());
-  const html = tpl.replace('/*__MODEL__*/', () => model).replace('/*__DEMO__*/{}', () => '/*__DEMO__*/' + demo).replace('/*__KEYS__*/[]', () => '/*__KEYS__*/' + keys);
+  const html = tpl.replace('/*__MODEL__*/', () => model).replace('/*__DEMO__*/{}', () => '/*__DEMO__*/' + demo).replace('/*__KEYS__*/[]', () => '/*__KEYS__*/' + keys).replace('/*__LLM__*/', () => llm).replace('/*__PANEL__*/', () => panel);
   mkdirSync(out, { recursive: true });
   writeFileSync(join(out, 'index.html'), html);
-  writeFileSync(join(out, 'app.json'), JSON.stringify({ entry: 'index.html', present: true, auto_open: true, title: 'CRM vault', hud: { mode: 'minimal' }, permissions: {} }, null, 2) + '\n');
+  writeFileSync(join(out, 'app.json'), JSON.stringify({ entry: 'index.html', present: true, auto_open: true, title: 'CRM vault', hud: { mode: 'minimal', show: { llm: false } }, permissions: { llm: { chat: true, usage: true } } }, null, 2) + '\n');
   return { out, bytes: html.length };
 }
 

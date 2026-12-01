@@ -26,7 +26,7 @@ const VOICES = () => {
     p.on('pageerror', (e) => errs.push(e.message));
     await p.goto('http://localhost:8765/#/today'); await p.waitForSelector('h1');
     await p.click('#ask-toggle'); await p.waitForSelector('#ask:not([hidden])');
-    await p.waitForFunction(() => /No model is available/.test(document.querySelector('#ask-status').textContent));
+    await p.waitForFunction(() => /No model is available here/.test(document.querySelector('#ask-status').textContent));
     check('none', 'says plainly that no model is available, and Ask is off', await p.$eval('#ask-go', (x) => x.disabled));
     check('none', 'names who sees what is sent', /Who sees what you send: Nobody else/.test(await p.textContent('.ask-who')));
     await p.close();
@@ -43,7 +43,7 @@ const VOICES = () => {
     const name = await p.textContent('main h1');
     await p.click('#ask-toggle'); await p.waitForSelector('#ask:not([hidden])');
     await p.waitForFunction(() => /Ready/.test(document.querySelector('#ask-status').textContent));
-    check(tag, 'says what is sent and from where', /records? from this page.*the demo \(made-up records\)/.test(await p.textContent('#ask-sent')));
+    check(tag, 'says what is sent and from where', /records? \(.*company.*\).*the demo \(made-up records\)/.test(await p.textContent('#ask-sent')));
     const ctx = await p.textContent('#ask-context');
     check(tag, 'the context is this company only', ctx.includes(`Page: ${name}`) && /\[company\]/.test(ctx));
     await p.fill('#ask-q', 'Summarise this company'); await p.click('#ask-go');
@@ -53,7 +53,7 @@ const VOICES = () => {
     check(tag, 'labelled as a model\'s, with $0 and its source', /^Written by a model: chrome-built-in via this device .*, \$0 \(cost source: on device\)$/.test(label));
     const sent = await p.evaluate(() => window.__prompts[0]);
     check(tag, 'the model got the records as material and the question', /<records>/.test(sent.init[1].content) && sent.init[1].content.includes(name) && sent.q === 'Summarise this company');
-    check(tag, 'session cost shown', /This session: 1 question, \$0/.test(await p.textContent('#ask-total')));
+    check(tag, 'session cost shown', /This panel: 1 question, \$0/.test(await p.textContent('#ask-total')));
     check(tag, 'only the voice on the device is offered', (await p.$$eval('#ask-voice option', (o) => o.map((x) => x.value))).join() === 'local');
     await p.click('.ask-answers button');
     const spoken = await p.evaluate(() => window.__spoken[0]);
