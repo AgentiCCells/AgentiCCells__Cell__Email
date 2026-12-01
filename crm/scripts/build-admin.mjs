@@ -216,6 +216,15 @@ export async function buildAdmin({ out = join(ROOT, 'crm/site-admin'), tool, con
   // A helper branch counts only its commits not yet on work/crm.dev.a: they all start from it.
   for (const b of branches) fpOf(ROOT, b === 'origin/work/crm.dev.a' ? b : `origin/work/crm.dev.a..${b}`, 'AgentiCCells__Cell__Email', b.replace('origin/', ''));
   for (const [cwd, repo] of [[tool, 'Site__Tool__CRM'], [conductor, 'Site__Agent__Conductor'], [agentsCrm, 'Site__Agent__CRM']]) if (cwd) fpOf(cwd, 'HEAD', repo, 'dev');
+  // Session status and the repositories each session was started with (crm/team/sessions.json, read from the owner's
+  // account; no ids or links). An agent not in it shows "not checked".
+  const sessions = readJson(join(ROOT, 'crm/team/sessions.json'));
+  for (const card of agents.values()) {
+    const s = sessions?.sessions?.find((x) => x.agent === card.name);
+    card.session_status = s ? s.status : null;
+    card.session_started_with = s ? s.started_with : [];
+    card.session_branch = s ? s.branch : null;
+  }
   for (const card of agents.values()) {
     card.pushed = [...new Set(fp.filter((x) => x.agent === card.name).map((x) => x.at))];
     card.name_check = nameCheck(card.name, card.role, card.account);
@@ -266,7 +275,7 @@ export async function buildAdmin({ out = join(ROOT, 'crm/site-admin'), tool, con
   w('data/team.json', JSON.stringify(team, null, 1) + '\n');
   w('data/repos.json', JSON.stringify(reposOut, null, 1) + '\n');
   w('data/decisions.json', JSON.stringify(decisionsOut, null, 1) + '\n');
-  const mapOut = { schema: 'crm.admin.map/1', read, sessions_shown: SHOW_SESSIONS, idle_days: 2, old_days: 5, cleanup: cleanup(team.agents, { now }) };
+  const mapOut = { schema: 'crm.admin.map/1', read, sessions_shown: SHOW_SESSIONS, sessions_checked: sessions?.checked || null, sessions_checked_from: sessions?.checked_from || null, idle_days: 2, old_days: 5, cleanup: cleanup(team.agents, { now }) };
   w('data/map.json', JSON.stringify(mapOut, null, 1) + '\n');
   for (const [p, html] of Object.entries(renderPages({ team, repos: reposOut, decisions: decisionsOut, map: mapOut }))) w(p, html);
   return { out, agents: team.agents.length, repos: repos.length, open: decisions.filter((d) => d.state === 'open').length, cleanup: mapOut.cleanup.length };
