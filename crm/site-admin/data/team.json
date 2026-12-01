@@ -1,7 +1,7 @@
 {
  "schema": "crm.admin.team/1",
- "read": "2026-12-01T13:14Z",
- "from": "AgentiCCells__Cell__Email e19fdd1",
+ "read": "2026-12-01T13:15Z",
+ "from": "AgentiCCells__Cell__Email ae6276b",
  "sessions_shown": false,
  "agents": [
   {
@@ -161,6 +161,30 @@
    "source": "Site__Agent__Conductor 521b6c1 site/factory/dinis-cruz/cl-1/conductor.crm/agent.json",
    "commits": [
     {
+     "hash": "2ccd401",
+     "time": "2026-12-01T13:14:27+00:00",
+     "subject": "admin: archived and waiting sessions on the agent map (cl-1.crm.admin-dev e19fdd1), regenerated",
+     "agent": "cl-1.conductor.crm@SovereignWebsite.dinis",
+     "repo": "Site__Tool__CRM",
+     "branch": "dev"
+    },
+    {
+     "hash": "27122e4",
+     "time": "2026-12-01T13:14:03+00:00",
+     "subject": "crm/site-admin: regenerated after e19fdd1",
+     "agent": "cl-1.conductor.crm@SovereignWebsite.dinis",
+     "repo": "AgentiCCells__Cell__Email",
+     "branch": "work/crm.dev.a"
+    },
+    {
+     "hash": "eddfe16",
+     "time": "2026-12-01T13:13:55+00:00",
+     "subject": "Merge work/crm.admin-dev (e19fdd1: archived sessions on the map)",
+     "agent": "cl-1.conductor.crm@SovereignWebsite.dinis",
+     "repo": "AgentiCCells__Cell__Email",
+     "branch": "work/crm.dev.a"
+    },
+    {
      "hash": "521b6c1",
      "time": "2026-12-01T13:13:19+00:00",
      "subject": "cl-1.conductor.crm: five more agents in the team",
@@ -175,30 +199,6 @@
      "agent": "cl-1.conductor.crm@SovereignWebsite.dinis",
      "repo": "Site__Tool__CRM",
      "branch": "dev"
-    },
-    {
-     "hash": "7bba40a",
-     "time": "2026-12-01T13:11:24+00:00",
-     "subject": "crm/site-admin: regenerated after 3edfb33",
-     "agent": "cl-1.conductor.crm@SovereignWebsite.dinis",
-     "repo": "AgentiCCells__Cell__Email",
-     "branch": "work/crm.dev.a"
-    },
-    {
-     "hash": "86bfd42",
-     "time": "2026-12-01T13:03:28+00:00",
-     "subject": "articles: the GitHub workflows article with digests (cl-1.crm.admin-dev fc8758d, now actually merged)",
-     "agent": "cl-1.conductor.crm@SovereignWebsite.dinis",
-     "repo": "Site__Tool__CRM",
-     "branch": "dev"
-    },
-    {
-     "hash": "b369f2a",
-     "time": "2026-12-01T13:03:01+00:00",
-     "subject": "crm/site-admin: regenerated after fc8758d",
-     "agent": "cl-1.conductor.crm@SovereignWebsite.dinis",
-     "repo": "AgentiCCells__Cell__Email",
-     "branch": "work/crm.dev.a"
     }
    ],
    "wired": [
@@ -272,15 +272,31 @@
      "branch": "dev"
     }
    ],
-   "source": "AgentiCCells__Cell__Email work/crm.admin-dev crm/team/cl-1.crm.admin-dev/agent.json",
+   "source": "AgentiCCells__Cell__Email work/crm.dev.a crm/team/cl-1.crm.admin-dev/agent.json",
    "commits": [
+    {
+     "hash": "1a2245e",
+     "time": "2026-12-01T13:15:31+00:00",
+     "subject": "crm/team: cl-1.crm.admin-dev standing by; what is live and what waits",
+     "agent": "cl-1.crm.admin-dev@SovereignWebsite.dinis",
+     "repo": "AgentiCCells__Cell__Email",
+     "branch": "work/crm.admin-dev"
+    },
+    {
+     "hash": "4072fd9",
+     "time": "2026-12-01T13:15:09+00:00",
+     "subject": "Merge work/crm.dev.a (7bba40a); map: a crm/team file counts whichever source wins; no activity recorded is its own item",
+     "agent": "cl-1.crm.admin-dev@SovereignWebsite.dinis",
+     "repo": "AgentiCCells__Cell__Email",
+     "branch": "work/crm.admin-dev"
+    },
     {
      "hash": "e19fdd1",
      "time": "2026-12-01T13:13:07+00:00",
      "subject": "crm/admin: the map shows session status and what each session was started with (crm/team/sessions.json); archived agents listed once",
      "agent": "cl-1.crm.admin-dev@SovereignWebsite.dinis",
      "repo": "AgentiCCells__Cell__Email",
-     "branch": "work/crm.admin-dev"
+     "branch": "work/crm.dev.a"
     },
     {
      "hash": "3edfb33",
@@ -294,22 +310,6 @@
      "hash": "fc8758d",
      "time": "2026-12-01T13:01:32+00:00",
      "subject": "crm/tools: gen-learn.py no longer mirrors /learn/videos/ (mirror-videos.mjs owns it); article adds digests",
-     "agent": "cl-1.crm.admin-dev@SovereignWebsite.dinis",
-     "repo": "AgentiCCells__Cell__Email",
-     "branch": "work/crm.dev.a"
-    },
-    {
-     "hash": "d5b0957",
-     "time": "2026-12-01T12:58:53+00:00",
-     "subject": "Merge work/crm.dev.a (9906f03) into work/crm.admin-dev",
-     "agent": "cl-1.crm.admin-dev@SovereignWebsite.dinis",
-     "repo": "AgentiCCells__Cell__Email",
-     "branch": "work/crm.dev.a"
-    },
-    {
-     "hash": "dde0bd6",
-     "time": "2026-12-01T12:58:12+00:00",
-     "subject": "crm/team: cl-1.crm.admin-dev now: two tasks with conductor.crm to land; what waits on Dinis",
      "agent": "cl-1.crm.admin-dev@SovereignWebsite.dinis",
      "repo": "AgentiCCells__Cell__Email",
      "branch": "work/crm.dev.a"
@@ -427,16 +427,8 @@
     "signing_fingerprint": "sha256:2a95117d39639723"
    },
    "repos": [],
-   "source": "AgentiCCells__Cell__Email work/crm.dev.a crm/team/cl-1.crm.llm/agent.json",
+   "source": "AgentiCCells__Cell__Email work/crm.admin-dev crm/team/cl-1.crm.llm/agent.json",
    "commits": [
-    {
-     "hash": "e980dba",
-     "time": "2026-12-01T12:59:41+00:00",
-     "subject": "crm/notes: cl-1.crm.llm log: the CRM team vault key left sealed",
-     "agent": "cl-1.crm.llm@SovereignWebsite.dinis",
-     "repo": "AgentiCCells__Cell__Email",
-     "branch": "work/crm.llm"
-    },
     {
      "hash": "d4a4060",
      "time": "2026-12-01T12:57:45+00:00",
@@ -468,6 +460,14 @@
      "agent": "cl-1.crm.llm@SovereignWebsite.dinis",
      "repo": "AgentiCCells__Cell__Email",
      "branch": "work/crm.vault-app"
+    },
+    {
+     "hash": "8928ad2",
+     "time": "2026-12-01T03:44:08+00:00",
+     "subject": "crm/llm: the confidential gate exempts only a provider that says offDevice: false",
+     "agent": "cl-1.crm.llm@SovereignWebsite.dinis",
+     "repo": "AgentiCCells__Cell__Email",
+     "branch": "work/crm.vault-app"
     }
    ],
    "wired": [
@@ -487,8 +487,7 @@
    ],
    "session_branch": "work/crm.llm",
    "pushed": [
-    "AgentiCCells__Cell__Email@work/crm.dev.a",
-    "AgentiCCells__Cell__Email@work/crm.llm"
+    "AgentiCCells__Cell__Email@work/crm.dev.a"
    ],
    "name_check": {
     "ok": true,
