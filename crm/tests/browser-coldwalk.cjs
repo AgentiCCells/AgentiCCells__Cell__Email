@@ -40,6 +40,7 @@ const check = (ok, what) => { if (!ok) errors.push(what); };
     await p.waitForSelector('img.qr', { timeout: 30000 }); await p.waitForTimeout(800);
     const status = ((await p.textContent('#copy-status').catch(() => '')) || '').trim();
     check(status === '', `${width} You: after Log in the copy status says "${status}"`);
+    check(/^Dinis sends back a link made for this browser\. Open it on this same phone\.$/.test(((await p.textContent('.next-step').catch(() => '')) || '').trim()), `${width} You: no line on what happens next`);
     await wide('You, logged in');
     if (OUT && width === 320) await p.screenshot({ path: path.join(OUT, 'you-320.png'), fullPage: true });
 
