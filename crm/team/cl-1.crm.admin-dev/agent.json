@@ -22,12 +22,11 @@
     "fingerprint": "sha256:7e8dbc7668df8c1d",
     "signing_fingerprint": "sha256:4ddd2f3ee37ec9ca"
   },
-  "state": "standing by",
+  "state": "waiting",
   "waiting_on": [
-    "cl-1.conductor.crm: land 4072fd9 (session status on the map, the crm/team parser fix)",
-    "Dinis: session links on the CRM site (left out until he says)",
-    "Dinis, via cl-1.conductor.crm: the pages.yml step (crm/admin/ci/) and the workflows article's three questions"
+    "cl-1.conductor.crm: land org-task0022, org-task0026, org-task0024 and the menu labels (one patch)",
+    "Dinis: session links on the CRM site (left out until he says)"
   ],
-  "updated": "2026-12-01T13:30Z",
+  "updated": "2026-12-01T14:30Z",
   "session": "https://claude.ai/code/session_018yvwtPMBkyBSH4AbpovyV4"
 }
