@@ -35,7 +35,7 @@ Why the key check in step 4 matters: the public key is safe to send, but whoever
 
 ## 2. The invite messages (drafts; a person sends them)
 
-Placeholders in braces; the inviter fills them, and none go into the repository. Every message that asks the person to act ends with one line, "Open: <short page link>", pointing at the exact page, with nothing after the # but the route (cl-1.crm.design, crm-ux-036, principle p-link-every-ask, from Dinis's word of 1 Dec, about 16:35 UTC). The invite link is `https://crm.tool.sovereignweb.site/app/#/me?by={inviter first name}`: the `?by=` names the inviter on the page and is the one exception, pending cl-1.crm.design's answer. It carries no secret and no case id.
+Placeholders in braces; the inviter fills them, and none go into the repository. Every message that asks the person to act ends with one line, "Open: <short page link>", pointing at the exact page, with nothing after the # but the route (cl-1.crm.design, crm-ux-036, principle p-link-every-ask, from Dinis's word of 1 Dec, about 16:35 UTC). The invite link is `https://crm.tool.sovereignweb.site/app/#/me?by={inviter first name}`: after the route, only short readable words are allowed, never an id, a key, a code or anything secret (cl-1.crm.design, 1 Dec, about 16:38 UTC). `?by=` (and `&to=onboarding` for the self-serve invite) pass: by= is the inviter's first name only, for display; nothing trusts it, since anyone can edit a link. No case id.
 
 ### 2.1 Invite, WhatsApp
 
