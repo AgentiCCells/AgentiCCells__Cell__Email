@@ -9,8 +9,6 @@ from PIL import Image
 DECK, SHOTS, SITE = sys.argv[1], sys.argv[2], sys.argv[3]
 S = os.path.join(SITE, 'site')
 VIDEOS = '/learn/videos/'
-STUDIO_SRC = sys.argv[4] if len(sys.argv) > 4 else None   # Site__Agent__CRM's a.crm.studio/videos folder, mirrored here
-AGENTS = 'https://crm.agents.sovereignweb.site/factory/dinis-cruz/account-a/a.crm.studio/'
 PATH = [
     {'title': 'The CRM in 13 slides', 'kind': 'presentation', 'url': '/learn/overview/', 'about': 'What the CRM is, what it does and how it keeps your contacts in your own vault.'},
     {'title': 'The CRM, and its demo', 'kind': 'video', 'url': VIDEOS + '01-what-it-is/', 'about': 'A walk through the demo: Today, the lead board, a company and its people.'},
@@ -163,33 +161,10 @@ howto = re.sub(r'<nav class="own" aria-label="This site">.*?</nav>', OWN_NAV, ho
 howto = howto.replace('</style>', LEARN_CSS + '\n</style>' + ('' if FRAME_LINK in howto else '\n' + FRAME_LINK), 1).replace('\n<footer>', '\n' + learn_nav(i) + '\n\n<footer>', 1)
 open(howto_p, 'w', encoding='utf-8').write(howto)
 
-# ---- /learn/videos/: a.crm.studio's explainers, mirrored from Site__Agent__CRM so the team has them on the tool's own site.
-# The pages are the studio's, unchanged but for their own address, the site header and the learn bar.
-if STUDIO_SRC:
-    import shutil
-    dst = os.path.join(S, 'learn', 'videos')
-    if os.path.isdir(dst): shutil.rmtree(dst)
-    shutil.copytree(STUDIO_SRC, dst)
-    TOP = '<header class="sws-top" style="display:flex;flex-wrap:wrap;gap:.4rem 1.2rem;align-items:center;max-width:72rem;margin:0 auto;padding:1rem 1rem 0;font-size:1rem"><a href="/" style="font-weight:700;color:inherit;text-decoration:none">CRM</a><nav aria-label="This site" style="display:flex;flex-wrap:wrap;gap:1rem;margin-left:auto"><a href="/app/" style="font-weight:600">Open the CRM</a><a href="/learn/" style="font-weight:600">Learn</a><a href="/how-to/" style="font-weight:600">How to</a></nav></header>'
-    NAVCSS = '<style>:root{--accent:#1f5446;--bg:#fbfaf7;--muted:#5b6460}@media (prefers-color-scheme:dark){:root{--accent:#7cc4ab;--bg:#121513;--muted:#a3aca7}}' + LEARN_CSS.replace('\n', '') + '</style>'
-    for root, dirs, files in os.walk(dst):
-        for f in files:
-            if not f.endswith('.html'): continue
-            fp = os.path.join(root, f); h = open(fp, encoding='utf-8').read()
-            rel = os.path.relpath(root, dst).replace(os.sep, '/'); rel = '' if rel == '.' else rel + '/'
-            here = VIDEOS + rel
-            h = h.replace(AGENTS + 'videos/' + rel, 'https://crm.tool.sovereignweb.site' + here).replace(AGENTS + 'videos/', 'https://crm.tool.sovereignweb.site' + VIDEOS)
-            h = h.replace('href="../agent.json"', 'href="' + AGENTS + 'agent.json"').replace('href="../now.md"', 'href="' + AGENTS + 'now.md"')
-            h = h.replace('https://crm.tool.sovereignweb.site/how-to/', '/how-to/')
-            if '<header class="site">' in h and 'class="learn"' in h:
-                # The studio's own header and learning bar are there (since Site__Agent__CRM c7aef99): keep them, add nothing.
-                h = re.sub(r'(href|data-next-href)="https://crm\.tool\.sovereignweb\.site/(app|learn)/', r'\1="/\2/', h)
-                h = h.replace('<link rel="canonical" href="/learn/', '<link rel="canonical" href="https://crm.tool.sovereignweb.site/learn/')
-                open(fp, 'w', encoding='utf-8').write(h); continue
-            h = h.replace('</head>', NAVCSS + '\n</head>', 1)
-            if '<header class="site">' not in h: h = h.replace('<body>', '<body>\n' + TOP, 1)
-            k = next((j for j, p in enumerate(PATH) if p['url'] == here), None)
-            bar = learn_nav(k) if k is not None else '<nav class="learn-nav" aria-label="Learn the CRM"><a class="learn-all" href="/learn/">Learn the CRM</a> <span class="learn-step">All the steps, in order</span><a class="learn-next" href="' + PATH[0]['url'] + '">Start with step 1 →</a></nav>'
-            h = h.replace('<footer>', bar + '\n<footer>', 1)
-            open(fp, 'w', encoding='utf-8').write(h)
+# ---- /learn/videos/ is no longer written here. The explainers come from c.crm.studio (account C) through
+# crm/tools/mirror-videos.mjs, which keeps the learn bar each page carries. This script used to mirror account A's folder
+# when given a fourth argument, which would have overwritten that mirror (cl-1.conductor.crm, 1 Dec 2026).
+if len(sys.argv) > 4:
+    print('note: the fourth argument (a videos folder) is ignored; mirror the explainers with crm/tools/mirror-videos.mjs')
+
 print('learn pages written;', n, 'slides')
