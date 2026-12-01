@@ -37,6 +37,11 @@ if (model) {
   same('waits (WAITS)', m.WAITS, P('crm.onboarding/1').waits.enum);
   if (m.VAULT_SCHEMAS) same('manifest schemas (VAULT_SCHEMAS)', Object.keys(m.VAULT_SCHEMAS).filter((s) => s !== 'demo.twin/1'), P('crm.vault/1').schema.enum);
   else notes.push('model has no VAULT_SCHEMAS yet (reader checks not landed)');
+  if (m.COMMENT_KINDS) {
+    same('comment kinds (COMMENT_KINDS)', m.COMMENT_KINDS, P('crm.comment/1').kind.enum);
+    same('comment targets (COMMENT_TARGETS)', m.COMMENT_TARGETS, P('crm.comment/1').on.properties.type.enum);
+    same('initiative stages (INITIATIVE_STAGES)', m.INITIATIVE_STAGES.map((s) => s.id), P('crm.initiative/1').stage.enum);
+  }
   if (m.TASK_STAGES) same('task stages (TASK_STAGES)', m.TASK_STAGES.map((s) => s.id), P('crm.task/1').stage.enum);
   else notes.push('model has no crm.task/1 yet (patch B not landed)');
 }

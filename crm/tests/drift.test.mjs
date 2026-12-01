@@ -36,3 +36,12 @@ test('a vault record that breaks its schema is reported, not fatal', async () =>
   assert.ok(found.some((f) => /crm\/actions\/a1\.json: key a2 is not its file name/.test(f)));
   assert.ok(!found.some((f) => /logged_at/.test(f)), 'fractional seconds are read');
 });
+
+test('a comment kind added to the model without its schema is drift', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'drift-'));
+  const src = readFileSync(MODEL, 'utf8').replace("'call', 'resolved']", "'call', 'resolved', 'praise']");
+  writeFileSync(join(dir, 'crm.mjs'), src);
+  const { drift } = await driftCheck({ model: join(dir, 'crm.mjs'), sources: null });
+  assert.equal(drift.length, 1);
+  assert.match(drift[0], /comment kinds/);
+});
