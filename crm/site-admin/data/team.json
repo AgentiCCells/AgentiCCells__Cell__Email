@@ -1,7 +1,7 @@
 {
  "schema": "crm.admin.team/1",
- "read": "2026-12-01T13:11Z",
- "from": "AgentiCCells__Cell__Email b369f2a",
+ "read": "2026-12-01T13:12Z",
+ "from": "AgentiCCells__Cell__Email 3edfb33",
  "sessions_shown": false,
  "agents": [
   {
@@ -26,6 +26,11 @@
    "has_session": true,
    "last_activity": null,
    "active": false,
+   "session_status": "waiting for an answer in its own session",
+   "session_started_with": [
+    "SovereignWebsite/Site__Agent__Design"
+   ],
+   "session_branch": "dev",
    "pushed": [],
    "name_check": {
     "ok": true,
@@ -73,6 +78,11 @@
    "has_session": true,
    "last_activity": "2026-11-25T18:44Z",
    "active": true,
+   "session_status": "archived",
+   "session_started_with": [
+    "SovereignWebsite/Site__Agent__CRM"
+   ],
+   "session_branch": "dev",
    "pushed": [],
    "name_check": {
     "ok": true,
@@ -149,6 +159,14 @@
    "source": "Site__Agent__Conductor 61d2427 site/factory/dinis-cruz/cl-1/conductor.crm/agent.json",
    "commits": [
     {
+     "hash": "85b3aa7",
+     "time": "2026-12-01T13:11:49+00:00",
+     "subject": "admin: the agent map with its cleanup list (/admin/map/) and the article 'What lives in the vault, what lives in the repo' (cl-1.crm.admin-dev 3edfb33)",
+     "agent": "cl-1.conductor.crm@SovereignWebsite.dinis",
+     "repo": "Site__Tool__CRM",
+     "branch": "dev"
+    },
+    {
      "hash": "86bfd42",
      "time": "2026-12-01T13:03:28+00:00",
      "subject": "articles: the GitHub workflows article with digests (cl-1.crm.admin-dev fc8758d, now actually merged)",
@@ -179,14 +197,6 @@
      "agent": "cl-1.conductor.crm@SovereignWebsite.dinis",
      "repo": "Site__Tool__CRM",
      "branch": "dev"
-    },
-    {
-     "hash": "61d2427",
-     "time": "2026-12-01T13:00:47+00:00",
-     "subject": "cl-1.conductor.crm: tasks now live in the CRM team vault",
-     "agent": "cl-1.conductor.crm@SovereignWebsite.dinis",
-     "repo": "Site__Agent__Conductor",
-     "branch": "dev"
     }
    ],
    "wired": [
@@ -209,6 +219,13 @@
    "has_session": true,
    "last_activity": "2026-12-01T13:31Z",
    "active": true,
+   "session_status": "working",
+   "session_started_with": [
+    "SovereignWebsite/Site__Agent__Conductor@dev",
+    "AgentiCCells/AgentiCCells__Cell__Email",
+    "SovereignWebsite/Site__Tool__CRM"
+   ],
+   "session_branch": "dev",
    "pushed": [
     "AgentiCCells__Cell__Email@work/crm.dev.a",
     "Site__Tool__CRM@dev",
@@ -310,6 +327,11 @@
    "has_session": true,
    "last_activity": "2026-12-01T13:45Z",
    "active": true,
+   "session_status": "working",
+   "session_started_with": [
+    "AgentiCCells/AgentiCCells__Cell__Email@work/crm.dev.a"
+   ],
+   "session_branch": "work/crm.admin-dev",
    "pushed": [
     "AgentiCCells__Cell__Email@work/crm.admin-dev",
     "AgentiCCells__Cell__Email@work/crm.dev.a"
@@ -390,6 +412,11 @@
    "has_session": true,
    "last_activity": "2026-12-01T13:10Z",
    "active": true,
+   "session_status": "waiting for an answer in its own session",
+   "session_started_with": [
+    "AgentiCCells/AgentiCCells__Cell__Email@work/crm.dev.a"
+   ],
+   "session_branch": "work/crm.llm",
    "pushed": [
     "AgentiCCells__Cell__Email@work/crm.dev.a"
    ],
@@ -469,6 +496,11 @@
    "has_session": true,
    "last_activity": "2026-12-01T12:35Z",
    "active": true,
+   "session_status": "waiting for an answer in its own session",
+   "session_started_with": [
+    "AgentiCCells/AgentiCCells__Cell__Email@work/crm.dev.a"
+   ],
+   "session_branch": "work/crm.onboarding",
    "pushed": [
     "AgentiCCells__Cell__Email@work/crm.dev.a"
    ],
@@ -548,6 +580,11 @@
    "has_session": true,
    "last_activity": "2026-12-01T12:56:31+00:00",
    "active": true,
+   "session_status": "waiting for an answer in its own session",
+   "session_started_with": [
+    "AgentiCCells/AgentiCCells__Cell__Email@work/crm.dev.a"
+   ],
+   "session_branch": "work/crm.vault-app",
    "pushed": [
     "AgentiCCells__Cell__Email@work/crm.dev.a"
    ],
@@ -633,6 +670,13 @@
    "has_session": true,
    "last_activity": "2026-11-25T18:50Z",
    "active": true,
+   "session_status": "archived",
+   "session_started_with": [
+    "AgentiCCells/AgentiCCells__Cell__Email",
+    "SovereignWebsite/Site__Tool__CRM",
+    "SovereignWebsite/Site__Agent__CRM"
+   ],
+   "session_branch": "work/crm.dev.a",
    "pushed": [
     "AgentiCCells__Cell__Email@work/crm.dev.a",
     "Site__Tool__CRM@dev"
@@ -720,6 +764,9 @@
    "has_session": true,
    "last_activity": "2026-12-01T11:09:14+00:00",
    "active": true,
+   "session_status": null,
+   "session_started_with": [],
+   "session_branch": null,
    "pushed": [
     "Site__Agent__CRM@dev"
    ],
@@ -806,6 +853,9 @@
    "has_session": true,
    "last_activity": "2026-11-29T21:26:36+00:00",
    "active": true,
+   "session_status": null,
+   "session_started_with": [],
+   "session_branch": null,
    "pushed": [
     "Site__Agent__CRM@dev"
    ],
@@ -877,6 +927,9 @@
    "has_session": true,
    "last_activity": "2026-11-29T21:26:32+00:00",
    "active": true,
+   "session_status": null,
+   "session_started_with": [],
+   "session_branch": null,
    "pushed": [
     "Site__Agent__CRM@dev"
    ],
@@ -972,6 +1025,9 @@
    "has_session": true,
    "last_activity": "2026-12-01T07:20:44+00:00",
    "active": true,
+   "session_status": null,
+   "session_started_with": [],
+   "session_branch": null,
    "pushed": [
     "Site__Agent__CRM@dev"
    ],

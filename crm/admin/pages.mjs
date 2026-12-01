@@ -313,7 +313,8 @@ function mapPage({ team, map }) {
   const rows = team.agents.map((a) => `<li class="card" id="map-${esc(short(a.name))}"><strong>${short(a.name)}</strong> <span class="tag">${esc(a.account || 'account not stated')}</span> <span class="tag">${a.name_check.ok ? 'name matches role' : 'name check: see notes'}</span>
 <p>${esc(a.role) || 'Role not stated.'}</p>
 <dl><dt>State</dt><dd>${esc(a.state)}</dd><dt>Last activity</dt><dd>${when(a.last_activity)}</dd>
-<dt>Session</dt><dd>${map.sessions_shown && a.session ? `<a href="${esc(a.session)}">session</a>` : a.has_session ? 'recorded (link not shown on this site)' : 'none recorded'}</dd>
+<dt>Session</dt><dd>${a.session_status ? `<strong>${esc(a.session_status)}</strong>` : 'status not checked'}; ${map.sessions_shown && a.session ? `<a href="${esc(a.session)}">link</a>` : a.has_session ? 'recorded (link not shown on this site)' : 'none recorded'}</dd>
+${a.session_started_with?.length ? `<dt>Session started with</dt><dd><ul>${a.session_started_with.map((r) => `<li><code>${esc(r.split('/').pop())}</code></li>`).join('')}</ul>${a.session_branch ? `now on <code>${esc(a.session_branch)}</code>` : ''}</dd>` : ''}
 <dt>Wired to</dt><dd>${wired(a)}</dd><dt>Signed commits on</dt><dd>${pushed(a)}</dd>
 ${a.name_check.ok ? '' : `<dt>Name check</dt><dd>${esc(a.name_check.notes.join('; '))}</dd>`}<dt>Source</dt><dd><code>${esc(a.source)}</code></dd></dl></li>`).join('\n');
   const items = map.cleanup.map((c) => `<li class="card"><strong>${esc(c.title)}</strong> <span class="tag">${esc(c.kind)}</span><p>${esc(c.why)}</p><ul>${c.agents.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></li>`).join('\n');
@@ -321,7 +322,7 @@ ${a.name_check.ok ? '' : `<dt>Name check</dt><dd>${esc(a.name_check.notes.join('
     path: '/admin/map/', title: 'The agent map', mark: 'Admin and build', h1: 'Every agent, and what it is wired to',
     description: 'Each agent on the CRM with its account, role, state and last activity, the repositories and branches it says it works on, where its signed commits are, and a cleanup list.',
     next: `${map.cleanup.length} cleanup item${map.cleanup.length === 1 ? '' : 's'} below. cl-1.maestro uses them to propose archiving to Dinis; only Dinis decides.`,
-    body: `<p>Read ${when(map.read)}. "Wired to" is what each agent's own file says; "signed commits on" is where its <code>Agent:</code> trailer appears on a branch's own line (merged-in commits do not count). Quiet means no commit or update for ${map.idle_days} days; old means more than ${map.old_days}. ${map.sessions_shown ? '' : 'Session links are not shown on this site until Dinis says so; the map says only whether one is recorded.'} Data: <a href="/data/map.json">map.json</a>, <a href="/data/team.json">team.json</a>.</p>
+    body: `<p>Read ${when(map.read)}. "Wired to" is what each agent's own file says; "signed commits on" is where its <code>Agent:</code> trailer appears on a branch's own line (merged-in commits do not count). Quiet means no commit or update for ${map.idle_days} days; old means more than ${map.old_days}. Session status and the repositories each session was started with were read ${map.sessions_checked ? `on ${when(map.sessions_checked)} from ${esc(map.sessions_checked_from)}` : 'not at all'} (<code>crm/team/sessions.json</code>); sessions on other accounts show "status not checked". ${map.sessions_shown ? '' : 'Session links are not shown on this site until Dinis says so; the map says only whether one is recorded.'} Data: <a href="/data/map.json">map.json</a>, <a href="/data/team.json">team.json</a>.</p>
 <h2 id="cleanup">Cleanup list</h2>
 ${items ? `<ul class="cards">${items}</ul>` : '<p>Nothing to clean up.</p>'}
 <h2>The agents: ${team.agents.length}</h2>

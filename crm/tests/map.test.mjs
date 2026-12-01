@@ -33,3 +33,14 @@ test('cleanup lists mismatches, archive candidates and gaps', () => {
   assert.ok(titles.some((t) => /does not list/.test(t)));
   assert.ok(titles.some((t) => /No session/.test(t)));
 });
+
+test('archived sessions are listed once and left out of the other lists', () => {
+  const now = Date.parse('2026-12-01T13:00:00Z');
+  const a = { name: 'crm.dev.a@A.dinis', state: 'handing over', last_activity: '2026-11-25T18:50Z', source: 'x', wired: [], pushed: [], has_session: true, key: null, name_check: { ok: true, notes: [] }, session_status: 'archived' };
+  const b = { ...a, name: 'cl-1.crm.llm@P.dinis', state: 'standing by', last_activity: '2026-12-01T12:00Z', source: 'crm/team/x', session_status: 'waiting for an answer in its own session', key: { signing_fingerprint: 's' }, wired: [{ repo: 'SovereignWebsite/Site__Tool__CRM', branch: 'dev', access: 'push' }] };
+  const items = cleanup([a, b], { now });
+  const by = Object.fromEntries(items.map((i) => [i.title, i.agents]));
+  assert.deepEqual(by['Sessions already archived'], ['crm.dev.a@A.dinis']);
+  assert.deepEqual(by['Waiting for an answer in their own session'], ['cl-1.crm.llm@P.dinis']);
+  assert.ok(!JSON.stringify(items.filter((i) => i.kind !== 'archived')).includes('crm.dev.a'));
+});
