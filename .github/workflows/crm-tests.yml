@@ -50,6 +50,8 @@ jobs:
             echo "== browser-$t"
             node "crm/tests/browser-$t.cjs" "$RUNNER_TEMP/shots/$t"
           done
+          echo "== browser-drafts"
+          node crm/tests/browser-drafts.cjs
           echo "== browser-decision"
           node crm/tests/browser-decision.cjs "$RUNNER_TEMP/shots/decision"
           echo "== browser-foryou-index"
