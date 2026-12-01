@@ -20,7 +20,7 @@ function mockVault() {
     'crm/leads/o1.json': JSON.stringify({ schema: 'crm.lead/1', org: 'o1', stage: 'new', owner: 'A' }),
     'people/p1/person.json': JSON.stringify({ schema: 'crm.person/1', id: 'p1', name: 'Pat Example', emails: ['pat@example.org'], org: 'o1' }),
     'people/p1/inbox/2026-12-01-x.json': JSON.stringify({ schema: 'crm.inbox/1', note: 'not a person' }),
-    'people/p1/notes/2026-12-01-hello.md': '# hello',
+    'people/p1/notes/2026-12-01-hello.md': '# Coffee notes\n\nMet at the **meetup**; wants `slides`.\n\n- one\n- two\n\n<img src=x onerror="window.__xss=1">\n\nTheir code ' + k1('Q', 'R') + ' should be hidden.\n',
     'people/p2.json': JSON.stringify({ schema: 'crm.person/1', id: 'p2', name: 'Sam Legacy', emails: ['sam@example.org'], org: 'o1' }),
     'crm/keys/p1.json': JSON.stringify({ schema: 'crm.key/1', person: 'p1', code: k1('Z', 'Y'), fp: 'sha256:1111111111111111', enc_fp: 'sha256:2222222222222222', how: 'qr', verifier: k1('X', 'W'), verifier_fp: 'sha256:3333333333333333' }),
     'index.html': '<html></html>', 'app.json': '{}', 'README.md': '# readme',
@@ -73,6 +73,12 @@ function mockVault() {
       await p.click('main table .link:has-text("Pat Example")');
       const t = await text();
       if (!t.includes('2026-12-01-hello.md')) fails.push(`sg@${width}: the person's notes are not shown`);
+      await p.click('main details.note-doc summary');
+      await p.waitForSelector('main details.note-doc .md h4');
+      const note = await p.$eval('main details.note-doc', (e) => ({ h: e.querySelector('.md h4')?.textContent, strong: e.querySelector('.md strong')?.textContent, li: e.querySelectorAll('.md li').length, img: e.querySelectorAll('img').length, text: e.innerText }));
+      if (note.h !== 'Coffee notes' || note.strong !== 'meetup' || note.li !== 2) fails.push(`sg@${width}: the note's Markdown is not rendered (${JSON.stringify(note).slice(0, 120)})`);
+      if (note.img || await p.evaluate(() => window.__xss)) fails.push(`sg@${width}: HTML in a note became markup`);
+      if (/k1\.[A-Za-z0-9_-]{40,}/.test(note.text) || !note.text.includes('[hidden]')) fails.push(`sg@${width}: a key code in a note was not hidden`);
       if (!t.includes('sha256:1111111111111111')) fails.push(`sg@${width}: the key fingerprint is not shown`);
     }
     await nav('Overview');
