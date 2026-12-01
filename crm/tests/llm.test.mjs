@@ -132,3 +132,10 @@ test('confidential vaults: refused off the device, cautioned when unsaid, the br
   assert.equal(sgVault({}).offDevice, true);
   assert.equal(relay({ baseUrl: 'https://relay.example.com/v1', fetchFn: async () => ({}) }).offDevice, true);
 });
+
+test('a provider that does not say where it sends is treated as off the device', async () => {
+  const { confidentialGate, CONFIDENTIAL_REFUSAL } = await import('../llm/llm.mjs');
+  assert.equal(confidentialGate({ confidential: true }, { id: 'x' }).refuse, CONFIDENTIAL_REFUSAL);
+  assert.equal(confidentialGate({ confidential: true }, null).refuse, CONFIDENTIAL_REFUSAL);
+  assert.equal(confidentialGate({ confidential: true }, { offDevice: false }).refuse, null);
+});
