@@ -139,3 +139,26 @@ test('a provider that does not say where it sends is treated as off the device',
   assert.equal(confidentialGate({ confidential: true }, null).refuse, CONFIDENTIAL_REFUSAL);
   assert.equal(confidentialGate({ confidential: true }, { offDevice: false }).refuse, null);
 });
+
+test('the team: role-level records only, team questions spotted, and a labelled search without a model', async () => {
+  const { teamRecords, isTeamQuestion, searchTeam, teamSearchText, TEAM_SEARCH_LABEL } = await import('../llm/llm.mjs');
+  const { readFileSync } = await import('node:fs');
+  const team = JSON.parse(readFileSync(new URL('./fixtures/team.json', import.meta.url), 'utf8'));
+  const recs = teamRecords(team);
+  assert.equal(recs.length, 4);
+  assert.equal(recs[0].kind, 'team member');
+  assert.deepEqual(Object.keys(recs[0].data).sort(), ['account', 'active', 'name', 'reports_to', 'role', 'state', 'waiting_on']);
+  assert.ok(!JSON.stringify(recs).includes('sha256:') && !JSON.stringify(recs).includes('abc'), 'no keys or commits');
+  assert.deepEqual(recs[0].data.waiting_on, ['A yes to round 2 (Owner A)']);
+  assert.deepEqual(teamRecords(null), []);
+  for (const q of ['Which agent looks after UX?', 'who handles the videos', 'What is the conductor waiting on?', 'Who is responsible for design?']) assert.ok(isTeamQuestion(q), q);
+  for (const q of ['Summarise this company', 'What should I do next?']) assert.ok(!isTeamQuestion(q), q);
+  const ux = searchTeam(team, 'Which agent looks after UX?');
+  assert.equal(ux.matches[0].name, 'x.design@Example.test');
+  assert.match(teamSearchText(ux), /^x\.design@Example\.test: Design rounds/);
+  const vid = searchTeam(team, 'who does the videos?');
+  assert.equal(vid.matches[0].name, 'x.studio@Example.test');
+  assert.match(teamSearchText(vid), /not active lately/);
+  assert.match(teamSearchText(searchTeam(team, 'who does payroll?')), /^No agent's role in the team data mentions payroll/);
+  assert.match(TEAM_SEARCH_LABEL, /^Not a model/);
+});

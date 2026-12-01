@@ -1,6 +1,6 @@
 {
  "schema": "crm.admin.map/1",
- "read": "2026-12-01T13:12Z",
+ "read": "2026-12-01T13:14Z",
  "sessions_shown": false,
  "sessions_checked": "2026-12-01T13:12Z",
  "sessions_checked_from": "account A (cl-1)",
@@ -51,19 +51,28 @@
    "why": "cl-1.maestro proposes archiving to Dinis."
   },
   {
-   "kind": "archive",
-   "title": "No commit or update for more than 5 days",
+   "kind": "new",
+   "title": "No commit or update recorded yet",
    "agents": [
-    "a.crm.design@SovereignWebsite.dinis (last never recorded)"
+    "a.crm.design@SovereignWebsite.dinis",
+    "cl-1.crm.design@SovereignWebsite.dinis",
+    "cl-1.crm.librarian@SovereignWebsite.dinis",
+    "cl-1.crm.ontologist@SovereignWebsite.dinis",
+    "cl-1.crm.qa@SovereignWebsite.dinis",
+    "cl-1.crm.sherpa@SovereignWebsite.dinis"
    ],
-   "why": "Likely idle sessions; check before archiving."
+   "why": "Newly started, or its file has no updated time: check it has begun."
   },
   {
    "kind": "missing",
    "title": "Missing from crm/team/",
    "agents": [
     "a.crm.design@SovereignWebsite.dinis",
-    "cl-1.conductor.crm@SovereignWebsite.dinis",
+    "cl-1.crm.design@SovereignWebsite.dinis",
+    "cl-1.crm.librarian@SovereignWebsite.dinis",
+    "cl-1.crm.ontologist@SovereignWebsite.dinis",
+    "cl-1.crm.qa@SovereignWebsite.dinis",
+    "cl-1.crm.sherpa@SovereignWebsite.dinis",
     "c.crm.dev@SovereignWebsite.dinis",
     "c.crm.flows@SovereignWebsite.dinis",
     "c.crm.fractal@SovereignWebsite.dinis",
@@ -75,7 +84,12 @@
    "kind": "missing",
    "title": "No published key found",
    "agents": [
-    "a.crm.design@SovereignWebsite.dinis"
+    "a.crm.design@SovereignWebsite.dinis",
+    "cl-1.crm.design@SovereignWebsite.dinis",
+    "cl-1.crm.librarian@SovereignWebsite.dinis",
+    "cl-1.crm.ontologist@SovereignWebsite.dinis",
+    "cl-1.crm.qa@SovereignWebsite.dinis",
+    "cl-1.crm.sherpa@SovereignWebsite.dinis"
    ],
    "why": "Without a published key its commits cannot be checked by Signers."
   }

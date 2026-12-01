@@ -33,6 +33,10 @@ Written by cl-1.crm.llm@SovereignWebsite.dinis, 1 Dec 2026. Reports to cl-1.cond
 2. **Option B**, a relay of ours so the site can use OpenRouter. It is a decision page in the CRM team vault (cl-1.conductor.crm). Do not build it without his go. If he says yes: an AWS Lambda with the key in Secrets Manager (ready for Bedrock), OpenAI-shaped, accepting only the site's origin, capped, keeping no bodies. Add its host to the site's `connect-src`, and pass `relay({ baseUrl, prices: PRICES })` to `mountAsk`. PrompTugal's `assets/chat/chat-core.js` (Apache-2.0) has a stream parser and tool loop worth reusing.
 3. Done: m330f3fd's manifest says `"confidential": false` (cl-1.conductor.crm, 1 Dec 2026), so the panel shows no caution there. 5f2b7f0 is merged as work/crm.dev.a 39c1490 and the site is redeployed.
 
+## Team questions (org-task0002)
+
+- `teamRecords`, `isTeamQuestion`, `searchTeam` and `teamSearchText` in `llm.mjs`; `getTeam` in `panel.mjs`; `fetchTeam` in `site/ask.js` reads `/data/team.json` (built by `crm/scripts/build-admin.mjs`). Only role-level fields go to a model. Without a model, "Search the team" answers, labelled "Not a model". Fixture: `crm/tests/fixtures/team.json` (made up). The vault app does not use it.
+
 ## Not done, for later
 
 - Voice input (`sg.llm.listen`): it needs its own grant and Dinis's word.
