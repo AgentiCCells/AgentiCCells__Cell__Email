@@ -694,7 +694,7 @@ async function start() {
   const m = V.manifest || {};
   const name = m.name || (m.schema === 'crm.vault/1' ? 'CRM vault' : 'Vault');
   document.title = name;
-  document.getElementById('title').replaceChildren(...[name, m.synthetic ? h('span', { class: 'badge warn' }, 'made up') : null, DEMO_MODE ? h('span', { class: 'badge warn' }, 'demo') : null, !V.manifest || !['crm.vault/1', 'crm.demo/1', 'demo.twin/1'].includes(m.schema) ? h('span', { class: 'badge bad' }, 'not marked as a CRM vault') : null].filter(Boolean));
+  document.getElementById('title').replaceChildren(...[name, m.synthetic ? h('span', { class: 'badge warn' }, 'made up') : null, DEMO_MODE ? h('span', { class: 'badge warn' }, 'demo') : null, !V.manifest || ![...CRM.VAULT_SCHEMAS, CRM.DEMO_TWIN_SCHEMA].includes(m.schema) ? h('span', { class: 'badge bad' }, 'not marked as a CRM vault') : null].filter(Boolean));
   if (typeof m.about === 'string' && m.about.trim()) { const ab = document.getElementById('about'); ab.textContent = unsecret(m.about.trim()).slice(0, 200); ab.hidden = false; }
   setSub([m.owner ? 'Owner: ' + m.owner : '', `${V.people.length} people, ${V.orgs.length} companies, ${V.leads.length} leads`, hasSg() ? (sg.app && sg.app.writable === false ? 'read-only view' : '') : ''].filter(Boolean).join(' · '));
   render();
