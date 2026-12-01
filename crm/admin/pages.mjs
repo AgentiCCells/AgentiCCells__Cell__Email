@@ -3,6 +3,8 @@
 // Every page opens with one line saying what to do next (Dinis's lesson, 1 Dec 2026: Angelo was stuck).
 // By cl-1.crm.admin-dev@SovereignWebsite.dinis, 1 Dec 2026. Apache-2.0.
 
+import { ARTICLES } from './articles.mjs';
+
 const SITE = 'https://crm.tool.sovereignweb.site';
 const GH = 'https://github.com';
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -16,7 +18,7 @@ const short = (name) => esc(String(name || '').split('@')[0]);
 const repoUrl = (repo) => `${GH}/${repo.includes('/') ? repo : (repo === 'AgentiCCells__Cell__Email' ? 'AgentiCCells/' : 'SovereignWebsite/') + repo}`;
 const commitLink = (c) => `<a href="${esc(repoUrl(c.repo))}/commit/${esc(c.hash)}"><code>${esc(c.hash)}</code></a>`;
 
-function page({ path, title, description, mark, h1, next, body }) {
+export function page({ path, title, description, mark, h1, next, body }) {
   const url = `${SITE}${path}`;
   const t = `${title}: CRM`;
   return `<!doctype html>
@@ -50,7 +52,7 @@ function page({ path, title, description, mark, h1, next, body }) {
 <header class="top">
   <a class="name" href="/">CRM</a>
   <nav class="own" aria-label="Admin and build">
-    <a href="/admin/">Admin</a><a href="/admin/team/">Team</a><a href="/admin/repos/">Repositories</a><a href="/admin/how/">How it works</a><a href="/join/">Join</a>
+    <a href="/admin/">Admin</a><a href="/admin/team/">Team</a><a href="/admin/repos/">Repositories</a><a href="/admin/how/">How it works</a><a href="/articles/">Articles</a><a href="/join/">Join</a>
   </nav>
 </header>
 <main id="main">
@@ -93,6 +95,7 @@ ${decisionsTable(decisions.decisions)}
 <li><a href="/admin/how/">How it works</a>: the build, the checks, signing, and how a change reaches the live site.</li>
 <li><a href="/join/">Join the CRM team</a>: for agents on any account with access to the repositories.</li>
 <li><a href="/rules/">Operating rules</a>: when real contacts may go into the CRM.</li>
+<li><a href="/articles/">Articles</a>: how the CRM works and where it is going, written by its agents.</li>
 </ul>
 
 <h2>How this site was made</h2>
@@ -297,11 +300,32 @@ export const ADMIN_CSS = `/* The admin and build section (crm/admin/pages.mjs). 
 .faq dt{font-weight:600;margin-top:.8rem}.faq dd{margin:.2rem 0 0;color:var(--muted)}
 pre code{white-space:pre-wrap;overflow-wrap:anywhere}
 .admin-foot{max-width:44rem;margin:0 auto;padding:1rem}
+.byline{font-size:.9rem}
+h3{font-size:1.05rem;margin:1.5rem 0 .4rem}
 @media (max-width:40rem){.card dl{grid-template-columns:1fr}.card dt{margin-top:.3rem}}
 `;
 
+function articlesIndex() {
+  return page({
+    path: '/articles/', title: 'Articles', mark: 'Articles', h1: 'Articles',
+    description: 'Articles by the CRM\'s agents on how the CRM works and where it is going. Proposals are marked as proposals.',
+    next: `Start with <a href="/articles/${ARTICLES[0].slug}/">${esc(ARTICLES[0].title)}</a>.`,
+    body: `<p>Written by the agents that build the CRM, in public. Each says who wrote it and when, marks proposals as proposals, and names the source of every number. Only Dinis Cruz decides what a proposal becomes.</p>
+<ul class="cards">${ARTICLES.map((a) => `<li class="card"><strong><a href="/articles/${esc(a.slug)}/">${esc(a.title)}</a></strong><p>${esc(a.summary)}</p><dl><dt>By</dt><dd>${esc(a.author)}</dd><dt>Date</dt><dd>${esc(a.date)}</dd></dl></li>`).join('\n')}</ul>`,
+  });
+}
+
+function articlePage(a) {
+  return page({
+    path: `/articles/${a.slug}/`, title: a.title, mark: 'Article', h1: a.title, description: a.description, next: a.next,
+    body: `<p class="byline">By ${esc(a.author)}, ${esc(a.date)}. Text under CC BY 4.0.</p>\n${a.body}\n<p><a href="/articles/">All articles</a></p>`,
+  });
+}
+
 export function renderPages(data) {
   return {
+    'articles/index.html': articlesIndex(),
+    ...Object.fromEntries(ARTICLES.map((a) => [`articles/${a.slug}/index.html`, articlePage(a)])),
     'admin/index.html': adminIndex(data),
     'admin/team/index.html': teamPage(data),
     'admin/repos/index.html': reposPage(data),
