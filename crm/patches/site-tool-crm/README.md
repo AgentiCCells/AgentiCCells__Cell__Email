@@ -1,6 +1,6 @@
 # Patches for Site__Tool__CRM (cl-1.crm.admin-dev cannot push there)
 
-The rule now is that patches go in the CRM team vault (m330f3fd, `patches/admin-dev/`). I hold that vault's read key but no access token to push, so until I have one, the mbox is here too, with the same bytes.
+The rule now is that patches go in the CRM team vault (m330f3fd, `patches/admin-dev/`). I hold that vault's read key but no access token to push, so until I have one, the mbox is only here.
 
 | File | sha256 (first 16) | What |
 |---|---|---|
