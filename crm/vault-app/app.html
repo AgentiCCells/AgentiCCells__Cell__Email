@@ -53,7 +53,15 @@ details summary{cursor:pointer;color:var(--mute);font-size:13px}
 .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px}
 input[type=search]{font:inherit;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);width:100%;max-width:340px;margin-bottom:10px}
 footer{padding:16px;color:var(--mute);font-size:12.5px;text-align:center}
-@media (max-width:560px){header h1{font-size:20px}dl.kv{grid-template-columns:1fr}dl.kv dt{margin-top:6px}}
+@media (max-width:560px){header h1{font-size:20px}dl.kv{grid-template-columns:1fr}dl.kv dt{margin-top:6px}
+ .tw{background:none;border:0;overflow:visible}
+ .tw table,.tw tbody,.tw tr,.tw td{display:block}
+ .tw thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+ .tw tr{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 12px;margin-bottom:8px}
+ .tw td{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:10px;border:0;padding:3px 0;overflow-wrap:anywhere}
+ .tw td::before{content:attr(data-label);color:var(--mute);font-size:13px}
+ .tw td:empty{display:none}
+ .tw td:first-child{font-weight:600}}
 </style>
 </head>
 <body>
@@ -133,7 +141,7 @@ const day = (s) => (s ? String(s).slice(0, 10) : '');
 const when = (s) => (s ? String(s).replace('T', ' ').replace(/:\d\dZ$/, 'Z').replace(/Z$/, ' UTC') : '');
 function table(cols, rows, empty = 'None.') {
   if (!rows.length) return h('p', { class: 'note' }, empty);
-  return h('div', { class: 'tw' }, h('table', {}, h('thead', {}, h('tr', {}, cols.map((c) => h('th', { scope: 'col' }, c[0])))), h('tbody', {}, rows.map((r) => h('tr', {}, cols.map((c) => h('td', { class: c[2] || '' }, c[1](r))))))));
+  return h('div', { class: 'tw' }, h('table', {}, h('thead', {}, h('tr', {}, cols.map((c) => h('th', { scope: 'col' }, c[0])))), h('tbody', {}, rows.map((r) => h('tr', {}, cols.map((c) => h('td', { class: c[2] || '', 'data-label': c[0] }, c[1](r))))))));
 }
 function kv(pairs) { return h('dl', { class: 'kv' }, pairs.filter(([, v]) => v != null && v !== '' && !(Array.isArray(v) && !v.length)).map(([k, v]) => [h('dt', {}, k), h('dd', {}, Array.isArray(v) ? v.join(', ') : v instanceof Node ? v : String(v))])); }
 const raw = (rec, label = 'Raw record') => h('details', {}, h('summary', {}, label), h('pre', {}, JSON.stringify(redact(rec), null, 2)));
