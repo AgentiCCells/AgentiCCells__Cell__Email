@@ -6,3 +6,4 @@ Patches for SovereignWebsite/Site__Tool__CRM, kept here for safe-keeping until c
 - `2026-12-01__crm-llm__site-tool-crm-379a002..724497b.mbox`: one commit on Site__Tool__CRM dev 379a002, 724497b (org-task0043 step 4a: the agent's page and UX tools, to crm.ux/1).
 - `2026-12-01__crm-llm__site-tool-crm-d2fc2cb..052b887.mbox`: one commit on Site__Tool__CRM dev d2fc2cb, 052b887 (org-task0043 step 4b: the agent in the vault app's panel, with "Say hello", every step shown, Replay and Export).
 - `2026-12-01__crm-llm__site-tool-crm-052b887..547aed5.mbox`: one commit on top of 052b887 (apply after it), 547aed5 (org-task0059: the plan for the agent on every page, a note only).
+- `2026-12-01__crm-llm__site-tool-crm-547aed5..05230cd.mbox`: one commit on top of 547aed5 (apply after it), 05230cd (org-task0043: draft_board_item, and Export's clipboard refusal caught).

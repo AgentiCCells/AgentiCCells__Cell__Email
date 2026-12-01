@@ -1,0 +1,266 @@
+From 05230cd2c2d060327f9ded46701a948837911bf0 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 1 Dec 2026 15:19:54 +0000
+Subject: [PATCH] crm: the browser agent proposes board items
+ (draft_board_item, org-task0043)
+
+A new act tool, draft_board_item: the model gives a title and, if it likes, an owner, a company,
+a next step with its day and a reason. The CRM model's own taskFile builds and checks the
+crm.task/1 record, the panel shows it in words with Confirm or Not now, and nothing is written:
+Confirm gives the path and the record to add by hand until the vault grants a write. The id is
+the next free org-task number; a title already open on the board, an unknown or ambiguous
+company, a bad day and a key-shaped argument are refused, and the model is told why. The vault
+app gives the agent this tool. Also: Export's clipboard refusal is caught, so it no longer shows
+as a page error. New task-tools.test.mjs (4 tests); browser-vault-app-agent.cjs now 31 checks.
+
+Agent: cl-1.crm.llm@SovereignWebsite.dinis
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_018yvwtQjzEc7noVCkppc6Bw
+---
+ crm/llm/panel.mjs                     |  3 +-
+ crm/llm/tools.mjs                     | 61 +++++++++++++++++++
+ crm/notes/llm-log.md                  |  1 +
+ crm/tests/browser-vault-app-agent.cjs | 11 +++-
+ crm/tests/task-tools.test.mjs         | 87 +++++++++++++++++++++++++++
+ crm/vault-app/app.html                |  6 +-
+ 6 files changed, 165 insertions(+), 4 deletions(-)
+ create mode 100644 crm/tests/task-tools.test.mjs
+
+diff --git a/crm/llm/panel.mjs b/crm/llm/panel.mjs
+index 4e80bad..13ff95f 100644
+--- a/crm/llm/panel.mjs
++++ b/crm/llm/panel.mjs
+@@ -270,7 +270,8 @@ export function mountAsk({ llm, provider, getView, noModelHint = '', usage = nul
+     const json = JSON.stringify(agentInstance.export(), null, 1);
+     const pre = el('pre', { class: 'ask-context ask-export' }, json);
+     item.append(el('details', { open: true }, el('summary', {}, 'The log, as JSON (crm.agent-log/1)'), pre));
+-    try { globalThis.navigator?.clipboard?.writeText(json); } catch {}
++    // The clipboard may refuse (no permission): the log is on screen either way, so a refusal is not an error.
++    try { Promise.resolve(globalThis.navigator?.clipboard?.writeText(json)).catch(() => {}); } catch {}
+   }
+ 
+   checkProvider();
+diff --git a/crm/llm/tools.mjs b/crm/llm/tools.mjs
+index 12814ea..07c8135 100644
+--- a/crm/llm/tools.mjs
++++ b/crm/llm/tools.mjs
+@@ -217,3 +217,64 @@ export function makeBrowserTools({ getPageText, getUx, person = null, sections =
+   }
+   return tools;
+ }
++
++// ---------- draft_board_item (org-task0043; cl-1.conductor.crm said go ahead on 1 Dec 2026, about 15:14 UTC) ----------
++// A new task for the team's board (crm/tasks/<id>.json, crm.task/1, cl-1.crm.ontologist's model), proposed only: the model
++// gives a title and, if it likes, an owner, a company, a next step with its day, and a reason; this builds the record with
++// the model's own taskFile (so it is checked exactly as a person's would be) and says it in words. Nothing is written here.
++const TASK_ID = /^org-task(\d{4,})$/;
++export function nextTaskId(v) {
++  const n = Math.max(0, ...(v.tasks || []).map((t) => Number((TASK_ID.exec(t.id || '') || [])[1] || 0)));
++  return `org-task${String(n + 1).padStart(4, '0')}`;
++}
++// args: { title, owner?, about? (a company's name or id), next_step?, next_step_due? (yyyy-mm-dd), why? }.
++// Returns { proposal } or { error }.
++export function proposeTask(v, args, { crm, owner = '', by = '', now = Date.now() } = {}) {
++  const a = args || {}, text = (x) => String(x ?? '').trim();
++  const title = text(a.title).replace(/\s+/g, ' ');
++  if (!title) return { error: 'a board item needs a title' };
++  if (title.length > 120) return { error: 'the title is longer than 120 characters; make it shorter' };
++  const same = (v.tasks || []).find((t) => fold(t.title) === fold(title) && !['done', 'parked'].includes(t.stage));
++  if (same) return { error: `the board already has this: ${same.id}, "${same.title}" (${same.stage})` };
++  let about = null;
++  if (text(a.about)) {
++    const q = fold(a.about), orgs = v.orgs || [];
++    const hits = orgs.filter((o) => o.id === text(a.about) || fold(o.name) === q);
++    const near = hits.length ? hits : orgs.filter((o) => fold(o.name).includes(q));
++    if (near.length !== 1) return { error: near.length ? `"${a.about}" matches ${near.length} companies; give its id` : `no company "${a.about}" here` };
++    about = near[0].id;
++  }
++  const who = text(a.owner) || owner;
++  if (!who) return { error: 'a board item needs an owner' };
++  const due = text(a.next_step_due);
++  if (due && !/^\d{4}-\d{2}-\d{2}$/.test(due)) return { error: 'next_step_due must be yyyy-mm-dd' };
++  if (due && !text(a.next_step)) return { error: 'a day for the next step needs the next step' };
++  const id = nextTaskId(v), at = new Date(now).toISOString().replace(/\.\d+Z$/, 'Z');
++  let file;
++  try { [file] = crm.taskFile(v, { id, title, stage: 'asked', owner: who, about, next_step: text(a.next_step), next_step_due: due, at, by: by || who }); }
++  catch (e) { return { error: `it does not fit crm.task/1: ${e.message}` }; }
++  const org = about ? (v.orgs || []).find((o) => o.id === about) : null;
++  const words = [
++    `A new item on the board: ${id}, "${title}".`,
++    `Stage: Asked. Owner: ${who}.`,
++    ...(org ? [`About: ${org.name}.`] : []),
++    ...(file.record.next_step ? [`Next step: ${sentence(file.record.next_step)}${due ? ` Due ${due}.` : ''}`] : []),
++    ...(text(a.why) ? [`Reason given: ${text(a.why).slice(0, 200)}`] : []),
++    `Made by ${by || who}. The id is the next free number in this vault; whoever adds it may give it another.`,
++  ].join('\n');
++  return { proposal: { kind: 'task', path: file.path, before: null, after: file.record, words } };
++}
++// v: the open vault. crm: the CRM model (taskFile). owner: the default owner's display name. by: e.g. "Owner A via
++// cl-1.crm.llm browser agent". now: () => ms.
++export function makeTaskTools({ v, crm, owner = '', by = '', hide = (x) => String(x ?? ''), now = () => Date.now() }) {
++  if (!v || typeof crm?.taskFile !== 'function') return [];
++  return [{ name: 'draft_board_item', kind: 'act', about: 'propose a new item for the team\'s board; the person sees it in words and confirms or not; nothing is written by this',
++    args: { title: { type: 'string', required: true, about: 'what needs doing, in a short line' }, owner: { type: 'string', about: 'who does it, by name; empty for the person' }, about: { type: 'string', about: 'a company name or id, if it is about one' }, next_step: { type: 'string' }, next_step_due: { type: 'string', about: 'yyyy-mm-dd' }, why: { type: 'string', about: 'one short reason, at most 200 characters' } },
++    run: async (args) => {
++      // A key-shaped string never goes into a record, even one only shown to copy.
++      if (Object.values(args || {}).some((x) => typeof x === 'string' && hide(x) !== x)) return 'Not proposed: it holds something that looks like a key or a secret; leave that out.';
++      const r = proposeTask(v, args, { crm, owner, by, now: now() });
++      if (r.error) return `Not proposed: ${r.error}.`;
++      return { proposal: { ...r.proposal, words: hide(r.proposal.words) } };
++    } }];
++}
+diff --git a/crm/notes/llm-log.md b/crm/notes/llm-log.md
+index cd50b43..8fe6053 100644
+--- a/crm/notes/llm-log.md
++++ b/crm/notes/llm-log.md
+@@ -21,3 +21,4 @@
+ - 2026-12-01 (clock): org-task0043 step 4a: the UX file per cl-1.crm.design (ux/<person-id>.json, crm.ux/1): checkUx (the schema by hand), uxWords, uxChangeWords (before and after in words), proposeUx (only design, theme, home, sections, features, density and why; sections only from the manifest's; never a no-op; updated_by names the person via this agent), and makeBrowserTools (page_view over the agent view, redacted; ux_file; propose_ux_change, a proposal only). agent.mjs now passes a tool's refusal reason to the model. Fixture: cl-1.crm.design's made-up example. ux-tools.test.mjs: 4 tests.
+ - 2026-12-01 (clock): org-task0043 step 4b: the agent in the vault app's panel. panel.mjs takes an agent option: "Let it look things up" (off by default), a "Say hello" button for the greeting (a button, not automatic, so nothing is sent before a press: cl-1.crm.vault-app's condition), every step shown as it happens, the answer labelled with model, calls and cost, Replay (no model calls) and Export (crm.agent-log/1), and proposals shown in words with Confirm or Not now (Confirm offers the text to copy until the vault grants a write). The vault app inlines agent.mjs and tools.mjs and gives the agent the seven read tools and page_view. browser-vault-app-agent.cjs: 27 checks with a scripted sg.llm.
+ - 2026-12-01 (clock): org-task0059 (an LLM on each page, due 6 Dec): plan written as a proposal, crm/notes/2026-12-01-llm-agent-on-every-page.md. Step 1 on /app/ with the model on the device, propose-only tools to drive the UI (open_page, fill_form, draft_board_item), the public pages need the keeper's yes, and a model off the device needs the vault app or relay B (org-dec00007).
++- 2026-12-01 (clock): org-task0043: draft_board_item (cl-1.conductor.crm said go ahead, about 15:14 UTC). The agent proposes a new board item (crm.task/1) built by the model's own taskFile, said in words; a key-shaped argument is refused; Confirm gives the text to copy, nothing is written. Also: Export's clipboard refusal no longer shows as a page error. task-tools.test.mjs (4 tests); browser-vault-app-agent.cjs now 31 checks.
+diff --git a/crm/tests/browser-vault-app-agent.cjs b/crm/tests/browser-vault-app-agent.cjs
+index 8ec318a..8da3d56 100644
+--- a/crm/tests/browser-vault-app-agent.cjs
++++ b/crm/tests/browser-vault-app-agent.cjs
+@@ -58,7 +58,7 @@ function mockVault(opts) {
+     return p;
+   };
+   for (const [width, tag] of [[1200, 'wide'], [390, 'phone']]) {
+-    const p = await open(width, { confidential: false, script: ['{"tool":"crm_summary","args":{},"why":"to see what is here"}', '{"tool":"board","args":{"stage":""}}', '{"answer":"Hello, Owner A. One lead is open: Example Analytics, the deck is due on 3 December."}', '{"tool":"find_person","args":{"name":"ana"}}', '{"answer":"Ana Costa is the CTO at Example Analytics."}'] });
++    const p = await open(width, { confidential: false, script: ['{"tool":"crm_summary","args":{},"why":"to see what is here"}', '{"tool":"board","args":{"stage":""}}', '{"answer":"Hello, Owner A. One lead is open: Example Analytics, the deck is due on 3 December."}', '{"tool":"find_person","args":{"name":"ana"}}', '{"answer":"Ana Costa is the CTO at Example Analytics."}', '{"tool":"draft_board_item","args":{"title":"Chase Example Analytics","about":"analytics"},"why":"asked"}', '{"answer":"Proposed: confirm it to get the text to add."}'] });
+     await p.click('#ask-toggle'); await p.waitForSelector('#ask:not([hidden])');
+     await p.waitForFunction(() => /Ready/.test(document.querySelector('#ask-status').textContent));
+     check(tag, 'the agent is offered, not ticked', await p.$eval('.ask-agent', (x) => !x.hidden) && !(await p.$eval('#ask-agent', (x) => x.checked)));
+@@ -87,6 +87,15 @@ function mockVault(opts) {
+     await p.fill('#ask-q', 'Who is Ana?'); await p.click('#ask-go');
+     await p.waitForFunction(() => document.querySelectorAll('.ask-agent-turn .ask-label').length === 2 && /Written by a model with tools/.test(document.querySelectorAll('.ask-agent-turn .ask-label')[1].textContent));
+     check(tag, 'a typed question goes through the agent, with the history', (await p.$$eval('.ask-agent-turn .ask-text', (x) => x[1].textContent)) === 'Ana Costa is the CTO at Example Analytics.' && (await p.evaluate(() => window.__llm.calls.at(-1).messages.some((m) => m.role === 'user' && /asked by|Say hello to me/.test(m.content)))));
++    // A proposed board item: shown in words; Confirm gives the text to copy and writes nothing.
++    await p.fill('#ask-q', 'Put chasing Example Analytics on the board'); await p.click('#ask-go');
++    await p.waitForSelector('.ask-proposal .ask-confirm');
++    const words = await p.textContent('.ask-proposal pre');
++    check(tag, 'a board item is proposed in words', /^A new item on the board: org-task0001, "Chase Example Analytics"\.\nStage: Asked\. Owner: Owner A\.\nAbout: Example Analytics \(mock\)\./.test(words) && /Owner A via cl-1\.crm\.llm browser agent/.test(words));
++    await p.click('.ask-proposal .ask-confirm');
++    await p.waitForSelector('.ask-proposal .ask-copy');
++    const copy = await p.textContent('.ask-proposal .ask-copy');
++    check(tag, 'Confirm offers the record to copy, as crm.task/1', copy.startsWith('crm/tasks/org-task0001.json\n') && JSON.parse(copy.slice(copy.indexOf('\n') + 1)).schema === 'crm.task/1');
+     check(tag, 'nothing was written to the vault', (await p.evaluate(() => window.__llm.writes)) === 0);
+     check(tag, 'no horizontal scroll', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+     if (shots) await p.screenshot({ path: path.join(shots, `vault-app-agent-${tag}.png`), fullPage: false });
+diff --git a/crm/tests/task-tools.test.mjs b/crm/tests/task-tools.test.mjs
+new file mode 100644
+index 0000000..ff01303
+--- /dev/null
++++ b/crm/tests/task-tools.test.mjs
+@@ -0,0 +1,87 @@
++// draft_board_item: the browser agent proposes a new board item (crm.task/1), built and checked by the CRM model's own
++// taskFile, said in words, and written nowhere. Made-up data only. By cl-1.crm.llm@SovereignWebsite.dinis, 2026-12-01.
++// Apache-2.0.
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import * as CRM from '../model/crm.mjs';
++import { proposeTask, nextTaskId, makeTaskTools } from '../llm/tools.mjs';
++import { createAgent } from '../llm/agent.mjs';
++import { unsecret } from '../llm/llm.mjs';
++
++const NOW = Date.parse('2026-12-01T16:00:00Z');
++const BY = 'Owner A via cl-1.crm.llm browser agent';
++const V = {
++  orgs: [{ id: 'o01', name: 'Example Analytics (mock)' }, { id: 'o02', name: 'Example Bakery (mock)' }, { id: 'o03', name: 'Example Bank (mock)' }],
++  people: [], initiatives: [],
++  tasks: [
++    { schema: 'crm.task/1', id: 'org-task0007', title: 'Write the welcome email', stage: 'working', owner: 'Owner A', updated_at: '2026-12-01T10:00:00Z' },
++    { schema: 'crm.task/1', id: 'org-task0012', title: 'Old idea', stage: 'parked', owner: 'Owner A', updated_at: '2026-12-01T10:00:00Z' },
++    { schema: 'crm.task/1', id: 'custom-id', title: 'Not numbered', stage: 'asked', owner: 'Owner A', updated_at: '2026-12-01T10:00:00Z' },
++  ],
++};
++const opts = { crm: CRM, owner: 'Owner A', by: BY, now: NOW };
++
++test('nextTaskId: the next free org-task number, ignoring other ids', () => {
++  assert.equal(nextTaskId(V), 'org-task0013');
++  assert.equal(nextTaskId({ tasks: [] }), 'org-task0001');
++});
++
++test('proposeTask builds a checked crm.task/1 record and says it in words', () => {
++  const r = proposeTask(V, { title: '  Send the  deck to Example Analytics ', about: 'analytics', next_step: 'Ask for a date', next_step_due: '2026-12-04', why: 'they asked twice' }, opts);
++  assert.ok(r.proposal, r.error);
++  const p = r.proposal;
++  assert.equal(p.kind, 'task');
++  assert.equal(p.path, 'crm/tasks/org-task0013.json');
++  assert.equal(p.before, null);
++  assert.deepEqual(CRM.checkTask(V, p.after), []);
++  assert.equal(p.after.title, 'Send the deck to Example Analytics');
++  assert.equal(p.after.stage, 'asked');
++  assert.equal(p.after.about, 'o01');
++  assert.equal(p.after.updated_at, '2026-12-01T16:00:00Z');
++  assert.equal(p.after.history[0].by, BY);
++  assert.equal(p.words, [
++    'A new item on the board: org-task0013, "Send the deck to Example Analytics".',
++    'Stage: Asked. Owner: Owner A.',
++    'About: Example Analytics (mock).',
++    'Next step: Ask for a date. Due 2026-12-04.',
++    'Reason given: they asked twice',
++    `Made by ${BY}. The id is the next free number in this vault; whoever adds it may give it another.`,
++  ].join('\n'));
++});
++
++test('proposeTask refuses what does not fit, and says why', () => {
++  const no = (args) => proposeTask(V, args, opts).error;
++  assert.match(no({}), /needs a title/);
++  assert.match(no({ title: 'x'.repeat(121) }), /longer than 120/);
++  assert.match(no({ title: 'write the WELCOME email' }), /already has this: org-task0007/);
++  assert.equal(no({ title: 'Old idea' }), undefined, 'a parked item with the same title does not block');
++  assert.match(no({ title: 'T', about: 'Example Ba' }), /matches 2 companies/);
++  assert.match(no({ title: 'T', about: 'Nowhere Ltd' }), /no company "Nowhere Ltd"/);
++  assert.match(no({ title: 'T', next_step: 'x', next_step_due: '4 Dec' }), /yyyy-mm-dd/);
++  assert.match(no({ title: 'T', next_step_due: '2026-12-04' }), /needs the next step/);
++  assert.match(proposeTask(V, { title: 'T' }, { ...opts, owner: '' }).error, /needs an owner/);
++  assert.equal(proposeTask(V, { title: 'T', about: 'o03' }, opts).proposal.after.about, 'o03');
++});
++
++test('through the agent: the proposal reaches the panel, nothing is written; a key-shaped string is refused', async () => {
++  const key = 'k1.' + 'A'.repeat(80);
++  const replies = [
++    `{"tool":"draft_board_item","args":{"title":"Chase the bakery, code ${key}"},"why":"asked to"}`,
++    '{"tool":"draft_board_item","args":{"title":"Chase the bakery","about":"bakery"},"why":"without the code"}',
++    '{"answer":"I have proposed it; confirm it if you want it."}'];
++  const seen = [];
++  const provider = { id: 'mock', label: 'a mock', offDevice: false, chat: async (req) => { seen.push(req); return { content: replies.shift(), model: 'mock', cost: { usd: 0, estimated: false } }; } };
++  const tools = makeTaskTools({ v: V, crm: CRM, owner: 'Owner A', by: BY, hide: unsecret, now: () => NOW });
++  assert.deepEqual(tools.map((t) => [t.name, t.kind]), [['draft_board_item', 'act']]);
++  const agent = createAgent({ provider, tools, person: 'Owner A', now: () => new Date(NOW) });
++  const events = [];
++  const r = await agent.turn('Put chasing the bakery on the board', { onEvent: (e) => events.push(e) });
++  assert.equal(r.answer, 'I have proposed it; confirm it if you want it.');
++  const props = events.filter((e) => e.type === 'proposal');
++  assert.equal(props.length, 1, 'only the clean call makes a proposal');
++  assert.ok(props[0].proposal.path === 'crm/tasks/org-task0013.json' && props[0].proposal.after.about === 'o02');
++  assert.ok(seen[1].messages.some((m) => m.role !== 'assistant' && /looks like a key or a secret/.test(m.content)), 'the model is told why');
++  assert.ok(!JSON.stringify(props[0]).includes('AAAAAAAAAA'));
++  assert.equal(V.tasks.length, 3, 'nothing was added to the vault');
++  assert.deepEqual(makeTaskTools({ v: V, crm: {} }), [], 'no tool without the model\'s taskFile');
++});
+diff --git a/crm/vault-app/app.html b/crm/vault-app/app.html
+index 2d8f4de..9f31505 100644
+--- a/crm/vault-app/app.html
++++ b/crm/vault-app/app.html
+@@ -738,12 +738,14 @@ const AGENT_TOOLS = (() => {
+       describe: AGENT.describeEvent,
+       greet: 'Say hello to me in one or two sentences, and name the one or two things in this CRM that most need me today. Use crm_summary first.',
+       create: () => {
+-        const hide = LLM.unsecret, cap = (t) => AGENT.capText(t);
++        const hide = LLM.unsecret, cap = (t) => AGENT.capText(t), owner = (V && V.manifest && V.manifest.owner) || '';
+         const tools = [
+           ...AGENT_TOOLS.makeReadTools({ v: V, crm: CRM, now: NOW, hide, cap }),
+           ...AGENT_TOOLS.makeBrowserTools({ getPageText: () => JSON.stringify(LLM.redact(window.__crmView || {})), hide, cap }),
++          // Proposes a board item (crm.task/1); written nowhere: Confirm shows the text to add by hand.
++          ...AGENT_TOOLS.makeTaskTools({ v: V, crm: CRM, owner, by: `${owner || 'The person'} via cl-1.crm.llm browser agent`, hide, now: () => NOW }),
+         ];
+-        return AGENT.createAgent({ provider, tools, person: (V && V.manifest && V.manifest.owner) || '', gate: () => LLM.confidentialGate(window.__crmView || {}, provider).refuse });
++        return AGENT.createAgent({ provider, tools, person: owner, gate: () => LLM.confidentialGate(window.__crmView || {}, provider).refuse });
+       },
+       // No write grant yet: Confirm shows the exact text to add by hand (cl-1.crm.vault-app's conditions apply once there is one).
+       onConfirm: async (p) => ({ copy: `${p.path || ''}\n${JSON.stringify(p.after || p, null, 2)}` }),
+-- 
+2.43.0
+
