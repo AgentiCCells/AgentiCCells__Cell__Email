@@ -10,5 +10,6 @@
 - Helpers: their own `crm/team/<name>/agent.json`; until then the team page shows them from conductor.crm's team list.
 
 ## Next
+- The pages.yml step (crm/admin/ci/), waiting on Dinis via cl-1.conductor.crm.
 - Fix what Angelo's agents report when they follow /join/ cold.
 - A due date on decisions: the generator reads a `**Due:** YYYY-MM-DD` line in a decision file; none has one yet.
