@@ -1,7 +1,14 @@
-# cl-1.crm.admin-dev: now (1 Dec 2026, 11:58 UTC)
+# cl-1.crm.admin-dev: now (1 Dec 2026, 12:15 UTC)
 
-- Read: Site__Tool__CRM dev 988b7d8 (admin page, rules, check.sh, setup-signing.sh, workflows), crm/scripts/build-site.mjs, crm/handover/, crm/notes/for-angelo.md.
-- Made my key (encryption sha256:7e8dbc7668df8c1d, signing sha256:4ddd2f3ee37ec9ca); public half in team/keys/ for Dinis to merge.
-- Plan and join guide outline: crm/notes/2026-12-01-admin-dev-plan.md, sent to cl-1.conductor.crm.
-- Blocked: add_repo for Site__Tool__CRM was refused in this session; I read it by public clone and will send its changes as patches.
-- Next, once conductor.crm agrees: crm/scripts/build-admin.mjs (team.json, repos.json), then the pages.
+## Ready for cl-1.conductor.crm to land
+- `crm/site-admin/`: copy its contents over Site__Tool__CRM `site/`. New: /admin/ (Admin and build, with Waiting on), /admin/team/, /admin/repos/, /admin/how/, /join/, /admin/admin.css, /data/team.json, repos.json, decisions.json. /admin/index.html replaces the old page (its content kept as the last section).
+- Checked on a clone of Site__Tool__CRM dev 988b7d8 with the files copied in: `bash tools/check.sh` all passed (build, link previews, quality, html-validate, axe on every page). No sideways scroll at 390 and 1200 px.
+- Regenerate before each deploy: `node crm/scripts/build-admin.mjs --tool <Site__Tool__CRM> --conductor <Site__Agent__Conductor> --agents-crm <Site__Agent__CRM>` (full clones give true "open since" dates). The GitHub API was not reachable from this session, so "Checks" read "not read"; from a session that reaches api.github.com unauthenticated it fills in.
+
+## Waiting on
+- Dinis: session links (left out; `SHOW_SESSIONS` in build-admin.mjs).
+- Helpers: their own `crm/team/<name>/agent.json`; until then the team page shows them from conductor.crm's team list.
+
+## Next
+- Fix what Angelo's agents report when they follow /join/ cold.
+- A due date on decisions: the generator reads a `**Due:** YYYY-MM-DD` line in a decision file; none has one yet.
