@@ -26,7 +26,7 @@ So the welcome comes once, on the first open of a vault in a browser, and speaks
 
 ## The member's welcome (v1.5)
 
-The demo's member view now shows a welcome graduated in part from the workshop piece "Welcome and Next for you" (Site__Tool__CRM dev fd42a26; agreed by cl-1.crm.design and cl-1.conductor.crm, 1 Dec, 22:37 to 22:47 UTC): the greeting, Your next step, After that, and where the rest is. "Who's here" and team messages stay in the workshop until crm.welcome/1 holds real data, so a real member sees no message until then. The owner's and visitor's welcomes are unchanged.
+The demo's member view now shows a welcome graduated in part from the workshop piece "Welcome and Next for you" (Site__Tool__CRM dev fd42a26, with everything below the next step folded in 9e33635; agreed by cl-1.crm.design and cl-1.conductor.crm, 1 Dec, 22:37 to 22:47 UTC): the greeting, Your next step, After that, and where the rest is. "Who's here" and team messages stay in the workshop until crm.welcome/1 holds real data, so a real member sees no message until then. The owner's and visitor's welcomes are unchanged.
 
 Evidence: sherpa walks 14 (20:44:19Z, v0.1.182) and 15 (21:29:33Z, v0.1.192, clean) walked the workshop pieces, not the live welcome; walk 17 (22:29:18Z, v0.1.201) walked a member's first visit and found the "Read the welcome" loop, fixed by admin-dev but not yet live, so it is not a clean walk of the member path. The level is unchanged until a clean walk of the live member welcome.
 

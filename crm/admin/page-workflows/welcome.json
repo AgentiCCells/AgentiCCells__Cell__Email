@@ -57,7 +57,7 @@
     "p-nothing-secret-leaves-the-device"
   ],
   "profiles": {
-    "member": "demo member view (graduated in part from the workshop piece Welcome and Next for you, Site__Tool__CRM dev fd42a26): the greeting, Your next step, After that, and where the rest is. Who is here and team messages stay in the workshop until crm.welcome/1 holds real data; a real member sees no message until then. Owner and visitor welcomes unchanged.",
+    "member": "demo member view (graduated in part from the workshop piece Welcome and Next for you, Site__Tool__CRM dev fd42a26, folding 9e33635): the greeting, Your next step, After that, and where the rest is. Who is here and team messages stay in the workshop until crm.welcome/1 holds real data; a real member sees no message until then. Owner and visitor welcomes unchanged.",
     "invitee": "as member; reached from the You page on the first open of a vault in this browser",
     "owner": "as member"
   },
