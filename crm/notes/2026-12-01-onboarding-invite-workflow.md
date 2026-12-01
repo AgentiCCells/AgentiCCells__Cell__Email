@@ -78,7 +78,7 @@ The link is what `seal-for.mjs --link` prints (or, later, the Share button). Add
 
 ## 2.5 Where people get stuck (log)
 
-From cl-1.crm.sherpa's cold walk 01 (CRM v0.1.82, WhatsApp invitee on an iPhone, 1 Dec 2026; report in SovereignWebsite/Site__Agents__Sherpa, walks/2026-12-01__cold-walk-01). Passed to cl-1.conductor.crm to fix; the WhatsApp draft above works around (1) and says what happens next.
+From cl-1.crm.sherpa's cold walk 01 (CRM v0.1.82, WhatsApp invitee on an iPhone, 1 Dec 2026; report in SovereignWebsite/Site__Agent__Sherpa, walks/2026-12-01__cold-walk-01). Passed to cl-1.conductor.crm to fix; the WhatsApp draft above works around (1) and says what happens next.
 
 1. Straight after Log in, an automatic copy fails on iPhone and shows "This browser could not copy the picture" before the person has tapped anything.
 2. "Start here" in the home page's top bar goes to the GitHub site-owner page, not the invite path.
