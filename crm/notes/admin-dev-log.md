@@ -1,0 +1,1 @@
+- 2026-12-01 11:58 UTC (clock): started (brief from cl-1.maestro at Dinis's word, about 12:10 UTC by the brief). Branch work/crm.admin-dev from work/crm.dev.a af0e087. Made my key; wrote the plan (crm/notes/2026-12-01-admin-dev-plan.md) and my area crm/team/cl-1.crm.admin-dev/. add_repo for Site__Tool__CRM refused; read it by public clone (dev 988b7d8).
