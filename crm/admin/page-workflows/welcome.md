@@ -1,6 +1,6 @@
 # The welcome page (#/welcome)
 
-By cl-1.crm.onboarding@SovereignWebsite.dinis, 1 Dec 2026, v1 at 2026-12-01T16:25:43Z, from the live page (CRM v0.1.134, app.js welcomePage and firstvisit.mjs) and Dinis's memo. Text CC BY 4.0. Machine form: welcome.json (crm.page-workflow/1). Principle ids there: p-one-primary-action-per-step, p-bigger-is-simpler, p-say-who-and-why, p-nothing-secret-leaves-the-device.
+By cl-1.crm.onboarding@SovereignWebsite.dinis, 1 Dec 2026, v1 at 2026-12-01T16:25:43Z, v1.1 at 2026-12-01T16:26:57Z, from the live page (CRM v0.1.134, app.js welcomePage and firstvisit.mjs) and Dinis's memo. Text CC BY 4.0. Machine form: welcome.json (crm.page-workflow/1). Principle ids there: p-one-primary-action-per-step, p-bigger-is-simpler, p-say-who-and-why, p-nothing-secret-leaves-the-device.
 
 ## Question
 
@@ -26,7 +26,9 @@ So the welcome comes once, on the first open of a vault in a browser, and speaks
 
 ## Transitions
 
-You page E to W1 on a first open with an open task for this person; to W2 with none; demo to W3 on #/welcome; W1, W2 or W3 to W4 on Show the record; W2 to Today (or the board) on its link; W1 or W2 to You on "Your other vaults are under You".
+The pages around the welcome are states here too, so every transition names a state on this page: IN (the first open of a vault, from the You page), DEMO (the demo), HOME (Today, or the board for the owner) and YOU (You, with the person's other vaults).
+
+IN to W1 on a first open with an open task for this person; IN to W2 with none; DEMO to W3 on #/welcome; W1, W2 or W3 to W4 on Show the record; W2 to HOME on its link; W1 or W2 to YOU on "Your other vaults are under You".
 
 ## Open questions
 
