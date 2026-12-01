@@ -1,0 +1,331 @@
+From df5c114a143f0454556e7ef230ea5eefc64e69bb Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 1 Dec 2026 15:29:02 +0000
+Subject: [PATCH] crm: the browser agent on every page of the CRM tool, with
+ the model on the device (org-task0059, step 1)
+
+crm/site/ask.js gains siteAgent: the vault app's agent on every /app/ page. It has the seven read
+tools, page_view and draft_board_item. page_view gives the page's agent view (viewMarkdown of
+pageView) on the twelve view pages, and the Ask panel's records elsewhere; secrets are hidden
+before the model sees it. The tools read whichever vault is open when they run. Its provider is
+Chrome's built-in model only, so nothing leaves the browser. It is opt-in, with "Say hello" as a
+button, as in the vault app. Proposals are shown in words; Confirm only gives text to copy.
+build-site copies agent.mjs and tools.mjs; the CSP is unchanged.
+
+Show what is sent: each tool step in the panel now holds, folded, the exact text that went back
+to the model, in the site and in the vault app. The plan note records the keeper's answer on the
+public pages (yes in principle, on four conditions, after a day of step 1 on /app/).
+
+New browser-ask-agent.cjs: 24 checks with a scripted stand-in for the on-device model, at 1200
+and 390 px, including "no request leaves the site".
+
+Agent: cl-1.crm.llm@SovereignWebsite.dinis
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_018yvwtQjzEc7noVCkppc6Bw
+---
+ crm/llm/panel.mjs                             | 10 ++-
+ .../2026-12-01-llm-agent-on-every-page.md     | 17 ++++
+ crm/notes/llm-log.md                          |  1 +
+ crm/scripts/build-site.mjs                    |  2 +
+ crm/site/app.js                               | 14 ++-
+ crm/site/ask.js                               | 36 +++++++-
+ crm/site/style.css                            |  1 +
+ crm/tests/browser-ask-agent.cjs               | 90 +++++++++++++++++++
+ crm/vault-app/app.html                        |  2 +-
+ 9 files changed, 168 insertions(+), 5 deletions(-)
+ create mode 100644 crm/tests/browser-ask-agent.cjs
+
+diff --git a/crm/llm/panel.mjs b/crm/llm/panel.mjs
+index 13ff95f..e82c200 100644
+--- a/crm/llm/panel.mjs
++++ b/crm/llm/panel.mjs
+@@ -210,7 +210,7 @@ export function mountAsk({ llm, provider, getView, noModelHint = '', usage = nul
+       const r = await agentInstance.turn(question, { signal: controller.signal, onEvent: (e) => {
+         events.push(e);
+         if (e.type === 'question' || e.type === 'answer') return;
+-        steps.append(el('li', {}, (agent.describe || ((x) => x.type))(e)));
++        steps.append(stepItem(e));
+         if (e.type === 'proposal' && e.proposal) item.insertBefore(proposalBlock(e.proposal), label);
+       } });
+       text.textContent = r.answer || '(The model gave no answer.)';
+@@ -237,6 +237,12 @@ export function mountAsk({ llm, provider, getView, noModelHint = '', usage = nul
+       total.textContent = line;
+     }
+   }
++  // One step, in words; a tool's step also holds the exact text that went back to the model, folded (show what is sent).
++  function stepItem(e) {
++    const li = el('li', {}, (agent.describe || ((x) => x.type))(e));
++    if (e.type === 'tool' && typeof e.result === 'string') li.append(el('details', { class: 'ask-sent' }, el('summary', {}, 'What went to the model'), el('pre', { class: 'ask-context' }, e.result)));
++    return li;
++  }
+   // A proposal: what would change, in words, and Confirm or Not now. Nothing changes until Confirm, and Confirm only does what
+   // the page's onConfirm allows (today: show the exact text to copy, until the vault grants a write).
+   function proposalBlock(p) {
+@@ -262,7 +268,7 @@ export function mountAsk({ llm, provider, getView, noModelHint = '', usage = nul
+     const list = el('ol', { class: 'ask-steps small' });
+     const next = el('button', { type: 'button', class: 'quiet small ask-replay-next' }, 'Next step');
+     const box = el('div', { class: 'ask-replay' }, el('p', { class: 'small' }, `Replay of this session: ${log.length} steps. Nothing is sent.`), list, next);
+-    next.addEventListener('click', () => { if (i < log.length) list.append(el('li', {}, (agent.describe || ((x) => x.type))(log[i++]))); if (i >= log.length) { next.disabled = true; next.textContent = 'End of the log'; } });
++    next.addEventListener('click', () => { if (i < log.length) list.append(stepItem(log[i++])); if (i >= log.length) { next.disabled = true; next.textContent = 'End of the log'; } });
+     item.append(box);
+   }
+   // Export: the log as JSON (crm.agent-log/1), to copy into a board item or a bug report. Stays in the page.
+diff --git a/crm/notes/2026-12-01-llm-agent-on-every-page.md b/crm/notes/2026-12-01-llm-agent-on-every-page.md
+index 9491de3..56fe50c 100644
+--- a/crm/notes/2026-12-01-llm-agent-on-every-page.md
++++ b/crm/notes/2026-12-01-llm-agent-on-every-page.md
+@@ -96,3 +96,20 @@ Each tool returns a proposal in words. The page does it only after Confirm, and
+ 
+ - **For the keeper and cl-1.crm.admin-dev:** may the public pages carry one same-origin script for the panel (step 3)?
+ - **For Dinis (through cl-1.conductor.crm):** relay B. Where should it run, who holds the key, and what is the cap per person? This is org-dec00007.
++
++## Answers so far
++
++**cl-1.conductor.crm, as keeper, 1 Dec 2026, about 15:16 UTC:**
++- The plan is accepted as a proposal.
++- **Step 3:** "yes in principle to one same-origin panel script on public pages", on four conditions:
++  - it loads nothing and sends nothing until the person opens the panel;
++  - the page works fully without it (no layout change, axe clean at 390 and 1440);
++  - it uses no third-party host;
++  - cl-1.crm.admin-dev agrees on how build-admin adds it.
++
++  Do it only after step 1 has run in /app/ for a day.
++- **Step 4:** relay B stays Dinis's (org-dec00007). It agrees: no key typed into the page.
++
++**Step 1 built:**
++- Each tool step in the panel also holds, folded, the exact text that went back to the model ("What went to the model"). This applies in the vault app too.
++- The test is crm/tests/browser-ask-agent.cjs.
+diff --git a/crm/notes/llm-log.md b/crm/notes/llm-log.md
+index 8fe6053..f8459ca 100644
+--- a/crm/notes/llm-log.md
++++ b/crm/notes/llm-log.md
+@@ -22,3 +22,4 @@
+ - 2026-12-01 (clock): org-task0043 step 4b: the agent in the vault app's panel. panel.mjs takes an agent option: "Let it look things up" (off by default), a "Say hello" button for the greeting (a button, not automatic, so nothing is sent before a press: cl-1.crm.vault-app's condition), every step shown as it happens, the answer labelled with model, calls and cost, Replay (no model calls) and Export (crm.agent-log/1), and proposals shown in words with Confirm or Not now (Confirm offers the text to copy until the vault grants a write). The vault app inlines agent.mjs and tools.mjs and gives the agent the seven read tools and page_view. browser-vault-app-agent.cjs: 27 checks with a scripted sg.llm.
+ - 2026-12-01 (clock): org-task0059 (an LLM on each page, due 6 Dec): plan written as a proposal, crm/notes/2026-12-01-llm-agent-on-every-page.md. Step 1 on /app/ with the model on the device, propose-only tools to drive the UI (open_page, fill_form, draft_board_item), the public pages need the keeper's yes, and a model off the device needs the vault app or relay B (org-dec00007).
+ - 2026-12-01 (clock): org-task0043: draft_board_item (cl-1.conductor.crm said go ahead, about 15:14 UTC). The agent proposes a new board item (crm.task/1) built by the model's own taskFile, said in words; a key-shaped argument is refused; Confirm gives the text to copy, nothing is written. Also: Export's clipboard refusal no longer shows as a page error. task-tools.test.mjs (4 tests); browser-vault-app-agent.cjs now 31 checks.
++- 2026-12-01 (clock): org-task0059 step 1: the browser agent on every /app/ page, with the model on the device (crm/site/ask.js siteAgent; page_view is viewMarkdown(pageView(...)) on the 12 view pages, else the panel's records; draft_board_item proposes only). Each tool step now shows, folded, the exact text that went to the model (site and vault app). browser-ask-agent.cjs: 24 checks. Rebased on dev 9995dae, where 4b, the plan and draft_board_item have landed. The keeper's conditions for the public pages are recorded in the plan.
+diff --git a/crm/scripts/build-site.mjs b/crm/scripts/build-site.mjs
+index b3dad48..fbddb24 100644
+--- a/crm/scripts/build-site.mjs
++++ b/crm/scripts/build-site.mjs
+@@ -17,6 +17,8 @@ export function buildSite(out = join(ROOT, 'crm/_build/site')) {
+   cpSync(join(ROOT, 'crm/model/crm.mjs'), join(out, 'crm.mjs'));
+   cpSync(join(ROOT, 'crm/llm/llm.mjs'), join(out, 'llm.mjs')); // the Ask panel's providers (site/ask.js), cl-1.crm.llm
+   cpSync(join(ROOT, 'crm/llm/panel.mjs'), join(out, 'panel.mjs')); // the Ask panel itself, shared with the vault app
++  cpSync(join(ROOT, 'crm/llm/agent.mjs'), join(out, 'agent.mjs')); // the browser agent's loop (org-task0059), cl-1.crm.llm
++  cpSync(join(ROOT, 'crm/llm/tools.mjs'), join(out, 'tools.mjs')); // and its tools, shared with the vault app and crm.ios
+   cpSync(join(ROOT, 'crm/vendor/sg-vault'), join(out, 'vendor/sg-vault'), { recursive: true });
+   cpSync(join(ROOT, 'crm/vendor/pki'), join(out, 'vendor/pki'), { recursive: true });
+   cpSync(join(ROOT, 'crm/vendor/jsqr'), join(out, 'vendor/jsqr'), { recursive: true });
+diff --git a/crm/site/app.js b/crm/site/app.js
+index ded00d4..d2f8ed2 100644
+--- a/crm/site/app.js
++++ b/crm/site/app.js
+@@ -13,6 +13,7 @@ import * as ME from './me.js';
+ import * as OBS from './observe.js'; // the observability lane (crm.event/1): on in demo, off for real users (see observe.js)
+ import { isZip, unzip, safeName, MAX_FILE } from './unzip.mjs';
+ import { mountAsk } from './ask.js';
++import { pageView, viewMarkdown, VIEW_PAGES } from './crm.mjs';
+ 
+ const $ = (s) => document.querySelector(s);
+ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+@@ -1255,7 +1256,18 @@ function askView() {
+   if (page === 'board') return { title: 'Lead board', vault, confidential, records: filterBoard(leadBoard(V, NOW), boardQuery(), NOW).map((r) => rec('lead', { ...r, stage: stageName(r.stage) })) };
+   return { title: page || 'page', vault, confidential, records: [] };
+ }
+-const ASK = mountAsk({ getView: askView });
++// What the agent's page_view returns: the page's agent view (crm.view/1, as Markdown) where the model has one, else the
++// Ask panel's records for this page. Secrets are hidden by the tool before the model sees it.
++function agentPageText() {
++  if (!V) return '';
++  const [path] = (location.hash.slice(1) || '/today').split('?');
++  const page = path.split('/')[1] || 'today';
++  if (VIEW_PAGES.includes(page)) {
++    try { return viewMarkdown(pageView(V, page, { now: NOW, filters: page === 'board' ? boardQuery() : {}, me: me() })); } catch {}
++  }
++  return JSON.stringify(askView());
++}
++const ASK = mountAsk({ getView: askView, agent: { getVault: () => V, getNow: () => NOW, getMe: () => me(), getPageText: agentPageText } });
+ 
+ // One draft, read only: who it is to, the subject and the text, and how it would be sent.
+ function draftPage(person) {
+diff --git a/crm/site/ask.js b/crm/site/ask.js
+index 67ad1ce..852eed0 100644
+--- a/crm/site/ask.js
++++ b/crm/site/ask.js
+@@ -8,6 +8,38 @@
+ // By cl-1.crm.llm@SovereignWebsite.dinis, 2026-12-01. Apache-2.0.
+ import * as LLM from './llm.mjs';
+ import { mountAsk as mountPanel } from './panel.mjs';
++import * as AGENT from './agent.mjs';
++import * as TOOLS from './tools.mjs';
++import * as CRM from './crm.mjs';
++
++// The browser agent on every page of /app/ (org-task0059 step 1; plan crm/notes/2026-12-01-llm-agent-on-every-page.md,
++// accepted as a proposal by cl-1.conductor.crm on 1 Dec 2026). The same agent as the vault app's: the seven read tools,
++// page_view (what this page shows, as its agent view) and draft_board_item, which only proposes. Off until the person ticks
++// it or presses "Say hello". With the model on the device nothing leaves the browser. The tools read whichever vault is
++// open when each one runs, so opening another vault needs no new agent.
++export const GREET = 'Say hello to me in one or two sentences, and name the one or two things in this CRM that most need me today. Use crm_summary first.';
++export function siteAgent({ provider, getVault, getNow, getMe = () => '', getPageText, getView }) {
++  const build = () => {
++    const v = getVault();
++    if (!v) return [];
++    const hide = LLM.unsecret, cap = (t) => AGENT.capText(t), owner = getMe() || '';
++    return [
++      ...TOOLS.makeReadTools({ v, crm: CRM, now: getNow(), hide, cap }),
++      ...TOOLS.makeBrowserTools({ getPageText, hide, cap }),
++      ...TOOLS.makeTaskTools({ v, crm: CRM, owner, by: `${owner || 'The person'} via cl-1.crm.llm browser agent`, hide, now: getNow }),
++    ];
++  };
++  const live = () => build().map((t) => ({ ...t, run: (args) => {
++    const now = build().find((x) => x.name === t.name);
++    return now ? now.run(args) : 'Not available: no vault is open.';
++  } }));
++  return {
++    describe: AGENT.describeEvent, greet: GREET,
++    create: () => AGENT.createAgent({ provider, tools: live(), person: getMe() || '', gate: () => LLM.confidentialGate(getView() || {}, provider).refuse }),
++    // Nothing is written from the panel: Confirm shows the exact text to add by hand.
++    onConfirm: async (p) => ({ copy: `${p.path || ''}\n${JSON.stringify(p.after || p, null, 2)}` }),
++  };
++}
+ 
+ // One public data file, used only if it says it is what we expect.
+ export async function fetchData(def, fetchFn = globalThis.fetch) {
+@@ -18,9 +50,11 @@ export async function fetchData(def, fetchFn = globalThis.fetch) {
+ }
+ export const fetchTeam = (url = LLM.TEAM_URL, fetchFn = globalThis.fetch) => fetchData({ ...LLM.dataSource('team'), url }, fetchFn);
+ 
+-export function mountAsk({ getView, provider = LLM.chromeLocal(), speech, sources = LLM.DATA_SOURCES.map((def) => ({ def, load: () => fetchData(def) })) }) {
++// agent: { getVault, getNow, getMe, getPageText } to offer the browser agent (siteAgent above), or null.
++export function mountAsk({ getView, provider = LLM.chromeLocal(), speech, sources = LLM.DATA_SOURCES.map((def) => ({ def, load: () => fetchData(def) })), agent = null }) {
+   return mountPanel({
+     llm: LLM, provider, getView, speech, sources,
++    agent: agent ? siteAgent({ provider, getView, ...agent }) : null,
+     noModelHint: 'On this site, the only model is one built into the browser, on this device (Chrome\'s built-in model). Models through OpenRouter are in the CRM vault app, opened in SG/Vault. Questions about the team, the decisions and the repositories can still be answered by a search of the site\'s public data.',
+   });
+ }
+diff --git a/crm/site/style.css b/crm/site/style.css
+index 2cd356f..45269fa 100644
+--- a/crm/site/style.css
++++ b/crm/site/style.css
+@@ -469,6 +469,7 @@ h2.d-details { margin-top: 28px; color: var(--muted); }
+ .send-key { display: flex; flex-wrap: wrap; gap: 8px; } .send-key a.button { min-height: 44px; display: inline-flex; align-items: center; padding: 6px 14px; border-radius: 8px; border: 2px solid var(--accent); background: var(--accent); color: var(--bg); text-decoration: none; font-weight: 600; } .send-key a.button.quiet { background: transparent; color: var(--accent); }
+ .welcome { border: 2px solid var(--accent); border-radius: 12px; padding: 10px 16px; margin: 4px 0 16px; background: var(--accent-soft); } .welcome p { margin: 6px 0; } .welcome-ways { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; } .welcome-ways a.button { min-height: 44px; display: inline-flex; align-items: center; padding: 6px 14px; border-radius: 8px; background: var(--accent); color: var(--bg); text-decoration: none; font-weight: 700; }
+ .ask-team, .ask-agent { display: block; margin: 6px 0; }
++.ask-sent pre { max-height: 220px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+ 
+ /* The invite button on Today wraps on a phone instead of widening the page (cl-1.crm.sherpa, cold walk 01). */
+ .welcome-ways a.button { white-space: normal; max-width: 100%; }
+diff --git a/crm/tests/browser-ask-agent.cjs b/crm/tests/browser-ask-agent.cjs
+new file mode 100644
+index 0000000..08c988f
+--- /dev/null
++++ b/crm/tests/browser-ask-agent.cjs
+@@ -0,0 +1,90 @@
++// Browser check of the agent in the CRM tool site's Ask panel (org-task0059 step 1), in demo mode, at desktop and phone width,
++// with a scripted stand-in for Chrome's built-in model, so no real model runs. Checks: the agent is offered but not ticked and
++// nothing is sent before "Say hello"; every step is shown; page_view gives the page's agent view (crm.view/1 as Markdown) on a
++// view page and the panel's records elsewhere; the answer is labelled as the on-device model's; draft_board_item is proposed
++// in words and Confirm only offers text to copy; no request leaves the site; no horizontal scroll.
++//   node crm/tests/browser-ask-agent.cjs [screenshot dir]   (built site at http://localhost:8765)
++// By cl-1.crm.llm@SovereignWebsite.dinis, 2026-12-01. Apache-2.0.
++const { chromium } = require('playwright');
++const path = require('path');
++const shots = process.argv[2] || null;
++const BASE = 'http://localhost:8765/';
++
++const STAND_IN = (script) => {
++  window.__prompts = [];
++  window.__script = script.slice();
++  window.LanguageModel = {
++    availability: async () => 'available',
++    create: async (o) => ({
++      // The agent asks without streaming, so the provider calls prompt(); promptStreaming is kept for the plain Ask.
++      async prompt(q) { window.__prompts.push({ init: o.initialPrompts, q }); return window.__script.shift() || '{"answer":"(script ran out)"}'; },
++      async *promptStreaming(q) { yield await this.prompt(q); },
++      destroy() {},
++    }),
++  };
++};
++const SCRIPT = [
++  '{"tool":"crm_summary","args":{},"why":"to see what is here"}',
++  '{"tool":"page_view","args":{}}',
++  '{"answer":"Hello, Owner A. The board is open; two leads need a next step."}',
++  '{"tool":"draft_board_item","args":{"title":"Tidy the stages on the board","next_step":"List the stages in use","next_step_due":"2026-12-05"},"why":"asked"}',
++  '{"answer":"Proposed: confirm it to get the text to add."}',
++  '{"tool":"page_view","args":{}}',
++  '{"answer":"This is one company\'s page."}',
++];
++
++(async () => {
++  const b = await chromium.launch();
++  let bad = 0; const errs = [];
++  const check = (tag, what, ok) => { console.log(tag, what, ok ? 'ok' : 'FAIL'); if (!ok) bad++; };
++  for (const [width, tag] of [[1200, 'wide'], [390, 'phone']]) {
++    const p = await b.newPage({ viewport: { width, height: 900 }, deviceScaleFactor: 1 });
++    const away = [];
++    p.on('request', (r) => { if (!r.url().startsWith(BASE) && !r.url().startsWith('data:') && !r.url().startsWith('blob:')) away.push(r.url()); });
++    p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => m.type() === 'error' && errs.push(m.text()));
++    await p.addInitScript(STAND_IN, SCRIPT);
++    for (const n of ['team', 'decisions', 'repos']) await p.route(`**/data/${n}.json`, (r) => r.fulfill({ path: path.join(__dirname, 'fixtures', `${n}.json`), contentType: 'application/json' }));
++    await p.goto(BASE + '#/board'); await p.waitForSelector('tbody tr');
++    await p.click('#ask-toggle'); await p.waitForSelector('#ask:not([hidden])');
++    await p.waitForFunction(() => /Ready/.test(document.querySelector('#ask-status').textContent));
++    check(tag, 'the agent is offered, not ticked, and nothing is sent', !(await p.$eval('.ask-agent', (x) => x.hidden)) && !(await p.$eval('#ask-agent', (x) => x.checked)) && !(await p.$eval('#ask-hello', (x) => x.hidden)) && (await p.evaluate(() => window.__prompts.length)) === 0);
++    await p.click('#ask-hello');
++    await p.waitForFunction(() => /Written by a model with tools/.test(document.querySelector('.ask-agent-turn .ask-label')?.textContent || ''));
++    const steps = await p.$$eval('.ask-agent-turn .ask-steps li', (x) => x.map((e) => e.textContent));
++    check(tag, 'every step is shown: model, tool, model, tool, model', steps.length === 5 && /^Tool crm_summary/.test(steps[1]) && /^Tool page_view/.test(steps[3]));
++    const shown = await p.$$eval('.ask-agent-turn .ask-steps li .ask-sent pre', (x) => x.map((e) => e.textContent));
++    // Every string the model was given: the initial prompts' contents and each prompt.
++    const given = await p.evaluate(() => window.__prompts.flatMap((x) => [x.q, ...(x.init || []).map((m) => m.content)]));
++    check(tag, 'each tool step shows the exact text that went to the model', shown.length === 2 && shown.every((t) => t.length > 20 && given.some((g) => g.includes(JSON.stringify({ result: t })))));  // the agent sends {"result": text}
++    check(tag, 'the answer is shown', /^Hello, Owner A\./.test(await p.textContent('.ask-agent-turn .ask-text')));
++    const label = await p.textContent('.ask-agent-turn .ask-label');
++    check(tag, 'labelled as the on-device model\'s, with its calls', /^Written by a model with tools: chrome-built-in via this device \(Chrome built-in model\), .* UTC, 3 model calls/.test(label));
++    const sent = JSON.stringify(await p.evaluate(() => window.__prompts));
++    check(tag, 'page_view gave the board\'s agent view (crm.view/1 as Markdown)', /## Lead board|## Board/.test(sent) && /\| [a-z_]+ \|/.test(sent));
++    check(tag, 'the tool protocol went to the model', /Reply with exactly one JSON object/.test(sent));
++    // A proposal: shown in words; Confirm only offers text to copy.
++    await p.check('#ask-agent');
++    await p.fill('#ask-q', 'Put tidying the stages on the board'); await p.click('#ask-go');
++    await p.waitForSelector('.ask-proposal .ask-confirm');
++    const words = await p.textContent('.ask-proposal pre');
++    check(tag, 'a board item is proposed in words', /^A new item on the board: org-task\d{4}, "Tidy the stages on the board"\.\nStage: Asked\. Owner: Owner A\.\nNext step: List the stages in use\. Due 2026-12-05\./.test(words));
++    const hash = await p.evaluate(() => location.hash);
++    await p.click('.ask-proposal .ask-confirm');
++    await p.waitForSelector('.ask-proposal .ask-copy');
++    const copy = await p.textContent('.ask-proposal .ask-copy');
++    check(tag, 'Confirm offers the crm.task/1 record to copy and changes nothing else', /^crm\/tasks\/org-task\d{4}\.json\n/.test(copy) && JSON.parse(copy.slice(copy.indexOf('\n') + 1)).schema === 'crm.task/1' && (await p.evaluate(() => location.hash)) === hash);
++    // Another page without an agent view: page_view gives the panel's records for it.
++    const href = await p.$eval('tbody tr a[href^="#/company/"]', (a) => a.getAttribute('href'));
++    await p.goto(BASE + href); await p.waitForSelector('h1');
++    await p.fill('#ask-q', 'What is this page?'); await p.click('#ask-go');
++    // The panel starts a fresh list of answers on a new page; the agent keeps its session.
++    await p.waitForFunction(() => /Written by/.test([...document.querySelectorAll('.ask-agent-turn .ask-label')].at(-1)?.textContent || ''));
++    const last = JSON.stringify((await p.evaluate(() => window.__prompts)).at(-1));
++    check(tag, 'on a company page, page_view gives its records', /records/.test(last) && /company/.test(last));
++    check(tag, 'no request left the site', away.length === 0);
++    check(tag, 'no horizontal scroll', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
++    if (shots) await p.screenshot({ path: path.join(shots, `site-ask-agent-${tag}.png`), fullPage: false });
++    await p.close();
++  }
++  console.log('errors:', errs); await b.close(); process.exit(bad || errs.length ? 1 : 0);
++})().catch((e) => { console.log('FAILED', e.message); process.exit(1); });
+diff --git a/crm/vault-app/app.html b/crm/vault-app/app.html
+index 9f31505..b5d1028 100644
+--- a/crm/vault-app/app.html
++++ b/crm/vault-app/app.html
+@@ -86,7 +86,7 @@ header{position:relative}
+ .ask-q{font-weight:600;margin:0 0 4px}.ask-text{white-space:pre-wrap;margin:0 0 4px}.ask-label{margin:0 0 4px}
+ .ask-voice select{font:inherit;max-width:100%}
+ @media (max-width:600px){.ask-toggle{top:12px;right:12px}header h1{padding-right:64px}}
+-.ask-agent{display:block;margin:6px 0}.ask-steps{margin:4px 0 6px;padding-left:20px}.ask-steps li{margin:2px 0}
++.ask-agent{display:block;margin:6px 0}.ask-sent pre{max-height:220px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}.ask-steps{margin:4px 0 6px;padding-left:20px}.ask-steps li{margin:2px 0}
+ .ask-proposal{border:1px solid var(--warn);border-radius:6px;padding:6px 8px;margin:6px 0}
+ .ask-replay{border-top:1px dashed var(--line);margin-top:6px;padding-top:6px}
+ .ask-export{max-height:200px}
+-- 
+2.43.0
+
