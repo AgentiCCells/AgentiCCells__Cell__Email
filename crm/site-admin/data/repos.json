@@ -1,0 +1,204 @@
+{
+ "schema": "crm.admin.repos/1",
+ "read": "2026-12-01T12:06Z",
+ "active_days": 7,
+ "repos": [
+  {
+   "repo": "AgentiCCells/AgentiCCells__Cell__Email",
+   "branch": "work/crm.admin-dev",
+   "purpose": "helper: this admin section and the join guide",
+   "visibility": "public",
+   "last": {
+    "hash": "5589c57",
+    "time": "2026-12-01T11:55:27+00:00",
+    "subject": "crm: cl-1.crm.admin-dev starts: plan for the admin and build section and the join guide (proposal); its public key and area",
+    "agent": "cl-1.crm.admin-dev@SovereignWebsite.dinis"
+   },
+   "ahead": 1,
+   "pushers": [
+    "cl-1.crm.admin-dev@SovereignWebsite.dinis"
+   ],
+   "active": true,
+   "ci": {
+    "state": "not read",
+    "why": "GitHub API answered 403"
+   },
+   "source": "git, read 2026-12-01T12:06Z"
+  },
+  {
+   "repo": "AgentiCCells/AgentiCCells__Cell__Email",
+   "branch": "work/crm.dev.a",
+   "purpose": "the CRM source: model, site, scripts, tests, notes (conductor.crm merges here)",
+   "visibility": "public",
+   "last": {
+    "hash": "4c4db86",
+    "time": "2026-12-01T11:59:02+00:00",
+    "subject": "Merge work/crm.vault-app (cf2be2a: cl-1.crm.vault-app's team entry)",
+    "agent": "cl-1.conductor.crm@SovereignWebsite.dinis"
+   },
+   "ahead": null,
+   "pushers": [
+    "cl-1.conductor.crm@SovereignWebsite.dinis",
+    "cl-1.crm.onboarding@SovereignWebsite.dinis",
+    "cl-1.crm.llm@SovereignWebsite.dinis",
+    "cl-1.crm.vault-app@SovereignWebsite.dinis"
+   ],
+   "active": true,
+   "ci": {
+    "state": "not read",
+    "why": "GitHub API answered 403"
+   },
+   "source": "git, read 2026-12-01T12:06Z"
+  },
+  {
+   "repo": "AgentiCCells/AgentiCCells__Cell__Email",
+   "branch": "work/crm.llm",
+   "purpose": "helper: the Ask panel and models",
+   "visibility": "public",
+   "last": {
+    "hash": "916760d",
+    "time": "2026-12-01T11:57:27+00:00",
+    "subject": "crm/team: cl-1.crm.llm's entry (crm.agent/1) and now.md",
+    "agent": "cl-1.crm.llm@SovereignWebsite.dinis"
+   },
+   "ahead": 0,
+   "pushers": [],
+   "active": true,
+   "ci": {
+    "state": "not read",
+    "why": "GitHub API answered 403"
+   },
+   "source": "git, read 2026-12-01T12:06Z"
+  },
+  {
+   "repo": "AgentiCCells/AgentiCCells__Cell__Email",
+   "branch": "work/crm.onboarding",
+   "purpose": "helper: onboarding and invites",
+   "visibility": "public",
+   "last": {
+    "hash": "f443fb9",
+    "time": "2026-12-01T11:56:57+00:00",
+    "subject": "crm/team: cl-1.crm.onboarding's entry (crm.agent/1) and now.md",
+    "agent": "cl-1.crm.onboarding@SovereignWebsite.dinis"
+   },
+   "ahead": 0,
+   "pushers": [],
+   "active": true,
+   "ci": {
+    "state": "not read",
+    "why": "GitHub API answered 403"
+   },
+   "source": "git, read 2026-12-01T12:06Z"
+  },
+  {
+   "repo": "AgentiCCells/AgentiCCells__Cell__Email",
+   "branch": "work/crm.vault-app",
+   "purpose": "helper: the CRM vault as an app",
+   "visibility": "public",
+   "last": {
+    "hash": "cf2be2a",
+    "time": "2026-12-01T11:58:43+00:00",
+    "subject": "crm/team: cl-1.crm.vault-app's entry (crm.agent/1)",
+    "agent": "cl-1.crm.vault-app@SovereignWebsite.dinis"
+   },
+   "ahead": 0,
+   "pushers": [],
+   "active": true,
+   "ci": {
+    "state": "not read",
+    "why": "GitHub API answered 403"
+   },
+   "source": "git, read 2026-12-01T12:06Z"
+  },
+  {
+   "repo": "SovereignWebsite/Site__Tool__CRM",
+   "branch": "dev",
+   "purpose": "the live site, crm.tool.sovereignweb.site (Pages from dev)",
+   "visibility": "public",
+   "last": {
+    "hash": "988b7d8",
+    "time": "2026-12-01T11:53:16+00:00",
+    "subject": "app: model knows the member track for onboarding cases (invited, key-in, sealed, opened), from cl-1.crm.onboarding's af0e087",
+    "agent": "cl-1.conductor.crm@SovereignWebsite.dinis"
+   },
+   "pushers": [
+    "cl-1.conductor.crm@SovereignWebsite.dinis",
+    "cl-2.crm.dev@SovereignWebsite.dinis",
+    "crm.dev.a@AgentiCCells.dinis"
+   ],
+   "active": true,
+   "ci": {
+    "state": "not read",
+    "why": "GitHub API answered 403"
+   },
+   "source": "git, read 2026-12-01T12:06Z"
+  },
+  {
+   "repo": "SovereignWebsite/Site__Agent__Conductor",
+   "branch": "dev",
+   "purpose": "conductor.crm's area: state, decisions, team",
+   "visibility": "public",
+   "last": {
+    "hash": "7255a0c",
+    "time": "2026-12-01T12:01:57+00:00",
+    "subject": "cl-1.conductor.crm: lesson: our instructions are not yet obvious (Angelo was stuck)",
+    "agent": "cl-1.conductor.crm@SovereignWebsite.dinis"
+   },
+   "pushers": [
+    "cl-1.conductor.crm@SovereignWebsite.dinis"
+   ],
+   "active": true,
+   "ci": {
+    "state": "not read",
+    "why": "GitHub API answered 403"
+   },
+   "source": "git, read 2026-12-01T12:06Z"
+  },
+  {
+   "repo": "SovereignWebsite/Site__Agent__CRM",
+   "branch": "dev",
+   "purpose": "account C's CRM agents and the explainers (crm.agents.sovereignweb.site)",
+   "visibility": "public",
+   "last": {
+    "hash": "13378d4",
+    "time": "2026-12-01T11:09:14+00:00",
+    "subject": "c.crm.dev: conductor.c's new session",
+    "agent": "c.crm.dev@SovereignWebsite.dinis"
+   },
+   "pushers": [
+    "c.crm.dev@SovereignWebsite.dinis",
+    "c.crm.studio@SovereignWebsite.dinis",
+    "c.crm.flows@SovereignWebsite.dinis",
+    "c.crm.fractal@SovereignWebsite.dinis"
+   ],
+   "active": true,
+   "ci": {
+    "state": "not read",
+    "why": "GitHub API answered 403"
+   },
+   "source": "git, read 2026-12-01T12:06Z"
+  }
+ ],
+ "vaults": [
+  {
+   "id": "m330f3fd",
+   "purpose": "CRM team: board, decisions and people; non-confidential, may be published"
+  },
+  {
+   "id": "yiy6okw9",
+   "purpose": "Our work: agents, projects and synthetic users; non-confidential"
+  },
+  {
+   "id": "kg37tfil",
+   "purpose": "Team contacts: non-confidential test vault"
+  },
+  {
+   "id": "egw210lk",
+   "purpose": "The demo CRM vault (synthetic)"
+  },
+  {
+   "id": "zxehwe8t",
+   "purpose": "The CRM Requests lane (people write requests to the keeper)"
+  }
+ ]
+}

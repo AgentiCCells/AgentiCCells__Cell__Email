@@ -1,0 +1,207 @@
+// Build the CRM site's admin and build section and the join guide as static files, from public sources only.
+// Writes <out>/data/{team,repos,decisions}.json and the pages admin/, admin/team/, admin/repos/, admin/how/, join/
+// (plain HTML, no page script, so the site's CSP needs nothing new). Copy <out>/ over Site__Tool__CRM site/ to deploy.
+//
+//   node crm/scripts/build-admin.mjs [--out crm/site-admin] [--tool <Site__Tool__CRM clone>]
+//        [--conductor <Site__Agent__Conductor clone>] [--agents-crm <Site__Agent__CRM clone>] [--offline]
+//
+// Sources, each named on the page with the time it was read:
+// - this repository: crm/team/<agent>/agent.json (crm.agent/1) on every origin/work/crm.* branch, git log and the
+//   Agent: trailers of those branches, team/keys/*.json;
+// - the clones given: their git log and trailers; Site__Agent__Conductor's conductor.crm area (agent.json, decisions/);
+//   Site__Agent__CRM's site/factory/index.json and the agent.json files it lists;
+// - the public GitHub API, unauthenticated, for the last workflow run of each public repository (skipped with --offline
+//   or when it does not answer; the page then says "not read"). No token is read, sent or written.
+// Session links are left out (SHOW_SESSIONS) until Dinis says yes for this site.
+// By cl-1.crm.admin-dev@SovereignWebsite.dinis, 1 Dec 2026. Apache-2.0.
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { renderPages } from '../admin/pages.mjs';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+export const SHOW_SESSIONS = false; // Dinis has not yet said yes to session links on this site (asked 1 Dec 2026).
+const ACTIVE_DAYS = 7;
+const CONDUCTOR_AREA = 'site/factory/dinis-cruz/cl-1/conductor.crm';
+
+// Vaults by id and purpose only, as cl-1.conductor.crm listed them (msg, 1 Dec 2026 11:56 UTC). Others are left out.
+export const VAULTS = [
+  { id: 'm330f3fd', purpose: 'CRM team: board, decisions and people; non-confidential, may be published' },
+  { id: 'yiy6okw9', purpose: 'Our work: agents, projects and synthetic users; non-confidential' },
+  { id: 'kg37tfil', purpose: 'Team contacts: non-confidential test vault' },
+  { id: 'egw210lk', purpose: 'The demo CRM vault (synthetic)' },
+  { id: 'zxehwe8t', purpose: 'The CRM Requests lane (people write requests to the keeper)' },
+];
+
+const git = (cwd, ...a) => { try { return execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return ''; } };
+const readJson = (p) => { try { return JSON.parse(readFileSync(p, 'utf8')); } catch { return null; } };
+
+// Text from other agents' files is public already, but the page never carries session links or email addresses.
+export function scrub(s) {
+  return String(s ?? '')
+    .replace(/https?:\/\/claude\.ai\/code\/session_[A-Za-z0-9]+/g, '[session]')
+    .replace(/\bsession_[A-Za-z0-9]{10,}\b/g, '[session]')
+    .replace(/[A-Za-z0-9._%+-]+@(?![A-Za-z0-9-]+\.dinis\b|AgentiCCells\b)[A-Za-z0-9-]+\.[A-Za-z0-9.-]+/g, '[address]');
+}
+
+const SEP = '\u001f';
+// The last n commits of a ref: hash, time, subject, Agent: trailer (the final paragraph, as Signers reads it).
+export function commits(cwd, ref, n = 5) {
+  const out = git(cwd, 'log', `-${n}`, `--format=%h${SEP}%cI${SEP}%s${SEP}%(trailers:key=Agent,valueonly,separator=%x2C)`, ref);
+  return out ? out.split('\n').map((l) => { const [hash, time, subject, agent] = l.split(SEP); return { hash, time, subject: scrub(subject), agent: (agent || '').trim() || null }; }) : [];
+}
+// Who pushes: the Agent: trailers of the branch's own line (first parent), so commits merged in from helpers do not count.
+export function commitsFirstParent(cwd, ref, n) {
+  const out = git(cwd, 'log', '--first-parent', `-${n}`, `--format=%(trailers:key=Agent,valueonly,separator=%x2C)`, ref);
+  return out ? out.split('\n').map((agent) => ({ agent: agent.trim() || null })) : [];
+}
+const pushers = (cwd, ref) => [...new Set(commitsFirstParent(cwd, ref, 30).map((c) => c.agent).filter(Boolean).flatMap((a) => a.split(',').map((x) => x.trim())))];
+
+// One label per account, whatever the source calls it ("cl-1", "cl-1 (account A)", "account-a", "C").
+export function account(s) {
+  const t = String(s || '').toLowerCase();
+  if (/cl-1|account[- ]?a\b|^a$/.test(t)) return 'A (cl-1)';
+  if (/cl-2|account[- ]?b\b|^b$/.test(t)) return 'B (cl-2)';
+  if (/account[- ]?c\b|^c$/.test(t)) return 'C';
+  return s ? String(s) : null;
+}
+
+function normaliseWaiting(w) {
+  if (!w) return [];
+  return (Array.isArray(w) ? w : [w]).map((x) => (typeof x === 'string' ? { what: scrub(x) } : { what: scrub(x.what), who: scrub(x.who || ''), since: x.since || null }));
+}
+
+// One agent card from any agent.json shape in use (crm.agent/1, Site__Agent__* areas, crm.dev.a's agent.area/1).
+export function agentCard(j, source, extra = {}) {
+  const name = j.name && j.name.includes('@') ? j.name : j.agent || j.name;
+  const card = {
+    name, account: account(j.account || extra.account), role: scrub(j.role || ''), state: scrub(j.state || 'not stated'),
+    reports_to: j.reports_to || null, updated: j.updated || null, waiting_on: normaliseWaiting(j.waiting_on),
+    key: j.key ? { fingerprint: j.key.fingerprint || null, signing_fingerprint: j.key.signing_fingerprint || null } : null,
+    repos: (j.repos || []).map((r) => ({ repo: r.repo, branch: r.branch || null })), source, commits: [],
+  };
+  if (SHOW_SESSIONS && j.session) card.session = j.session;
+  return card;
+}
+
+const ago = (iso, now) => (iso ? (now - Date.parse(iso)) / 86400000 : Infinity);
+
+async function lastRun(repo, offline) {
+  if (offline) return { state: 'not read', why: 'built offline' };
+  try {
+    const r = await fetch(`https://api.github.com/repos/${repo}/actions/runs?per_page=5`, { headers: { accept: 'application/vnd.github+json', 'user-agent': 'crm-admin-build' }, signal: AbortSignal.timeout(6000) });
+    if (!r.ok) return { state: 'not read', why: `GitHub API answered ${r.status}` };
+    const runs = (await r.json()).workflow_runs || [];
+    if (!runs.length) return { state: 'no runs' };
+    return { runs: runs.slice(0, 3).map((x) => ({ workflow: x.name, branch: x.head_branch, commit: (x.head_sha || '').slice(0, 7), state: x.conclusion || x.status, time: x.updated_at, url: x.html_url })) };
+  } catch (e) { return { state: 'not read', why: 'GitHub API did not answer' }; }
+}
+
+export async function buildAdmin({ out = join(ROOT, 'crm/site-admin'), tool, conductor, agentsCrm, offline = false, now = Date.now() } = {}) {
+  const read = new Date(now).toISOString().slice(0, 16) + 'Z';
+  const emailHead = git(ROOT, 'rev-parse', '--short', 'HEAD');
+  const branches = git(ROOT, 'for-each-ref', '--format=%(refname:short)', 'refs/remotes/origin/work/crm.*').split('\n').filter(Boolean);
+
+  // Agents: crm/team/<name>/agent.json on every CRM branch (the newest "updated" wins), then the agent sites.
+  const agents = new Map();
+  const put = (card) => { const k = card.name; const old = agents.get(k); if (!old || (card.updated || '') > (old.updated || '')) agents.set(k, { ...old, ...card }); };
+  for (const b of branches) {
+    for (const p of git(ROOT, 'ls-tree', '-r', '--name-only', b, 'crm/team/').split('\n').filter((x) => x.endsWith('/agent.json'))) {
+      const j = (() => { try { return JSON.parse(git(ROOT, 'show', `${b}:${p}`)); } catch { return null; } })();
+      if (j && (j.name || j.agent)) put(agentCard(j, `AgentiCCells__Cell__Email ${b.replace('origin/', '')} ${p}`));
+    }
+  }
+  // crm.dev.a's area (agent.area/1), the CRM's first keeper, kept as history.
+  const old = (() => { try { return JSON.parse(git(ROOT, 'show', 'origin/work/crm.dev.a:crm/handover/agent.json')); } catch { return null; } })();
+  if (old?.name && !agents.has(old.name)) put(agentCard({ ...old, account: 'A (cl-1)' }, 'AgentiCCells__Cell__Email work/crm.dev.a crm/handover/agent.json'));
+  const decisions = [];
+  if (conductor && existsSync(join(conductor, CONDUCTOR_AREA, 'agent.json'))) {
+    const c = readJson(join(conductor, CONDUCTOR_AREA, 'agent.json'));
+    const src = `Site__Agent__Conductor ${git(conductor, 'rev-parse', '--short', 'HEAD')} ${CONDUCTOR_AREA}/agent.json`;
+    put(agentCard({ ...c, reports_to: 'Dinis Cruz', repos: [{ repo: 'SovereignWebsite/Site__Agent__Conductor', branch: 'dev' }, { repo: 'AgentiCCells/AgentiCCells__Cell__Email', branch: 'work/crm.dev.a' }, { repo: 'SovereignWebsite/Site__Tool__CRM', branch: 'dev' }] }, src));
+    // Helpers conductor.crm lists but which have not yet written crm/team/<name>/: shown from its record.
+    for (const t of c.team || []) if (!agents.has(t.agent)) put(agentCard({ agent: t.agent, account: 'cl-1', role: t.role, state: t.state || 'not stated', reports_to: 'cl-1.conductor.crm@SovereignWebsite.dinis', repos: [{ repo: 'AgentiCCells/AgentiCCells__Cell__Email', branch: (t.branch || '').split(' ').pop() }] }, `${src} (team list)`));
+    const dir = join(conductor, CONDUCTOR_AREA, 'decisions');
+    for (const f of existsSync(dir) ? readdirSync(dir).filter((x) => x.endsWith('.md')).sort() : []) {
+      const text = readFileSync(join(dir, f), 'utf8');
+      const m = text.match(/^# Decision:\s*(.+)$/m);
+      if (!m) continue; // plans and notes are not decisions
+      const rel = `${CONDUCTOR_AREA}/decisions/${f}`;
+      const since = git(conductor, 'log', '--diff-filter=A', '--format=%cI', '--', rel).split('\n').pop() || git(conductor, 'log', '-1', '--format=%cI', '--', rel);
+      const decided = /^##\s*Decided\b/im.test(text);
+      const due = (text.match(/^\*\*Due:?\*\*:?\s*(\d{4}-\d{2}-\d{2})/im) || [])[1] || null;
+      decisions.push({ title: scrub(m[1].trim()), decides: 'Dinis Cruz', blocked: 'cl-1.conductor.crm', since: since || null, due, state: decided ? 'decided' : 'open', source: `Site__Agent__Conductor ${rel}` });
+    }
+  }
+  if (agentsCrm && existsSync(join(agentsCrm, 'site/factory/index.json'))) {
+    const idx = readJson(join(agentsCrm, 'site/factory/index.json'));
+    const head = git(agentsCrm, 'rev-parse', '--short', 'HEAD');
+    for (const o of idx?.owners || []) for (const a of o.accounts || []) for (const g of a.agents || []) {
+      const p = join(agentsCrm, 'site', g.agent_json || '');
+      const j = readJson(p);
+      const account = (a.account || '').replace(/^account-/, '').toUpperCase();
+      if (j) put(agentCard({ ...j, account: j.account || account }, `Site__Agent__CRM ${head} site${g.agent_json}`));
+      else put(agentCard({ agent: g.agent, role: g.role, account }, `Site__Agent__CRM ${head} site/factory/index.json`));
+    }
+  }
+
+  // Latest commits per agent, from the repositories read here, matched on the Agent: trailer.
+  const logs = [];
+  for (const b of branches) logs.push(...commits(ROOT, b, 40).map((c) => ({ ...c, repo: 'AgentiCCells__Cell__Email', branch: b.replace('origin/', '') })));
+  for (const [cwd, repo] of [[tool, 'Site__Tool__CRM'], [conductor, 'Site__Agent__Conductor'], [agentsCrm, 'Site__Agent__CRM']]) if (cwd) logs.push(...commits(cwd, 'HEAD', 40).map((c) => ({ ...c, repo, branch: 'dev' })));
+  const seen = new Set();
+  for (const card of agents.values()) {
+    card.commits = logs.filter((c) => c.agent && c.agent.split(',').map((x) => x.trim()).includes(card.name))
+      .sort((x, y) => (y.time > x.time ? 1 : -1)).filter((c) => { const k = card.name + c.hash; if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 5);
+    const last = card.commits[0]?.time || card.updated;
+    card.active = ago(last, now) <= ACTIVE_DAYS;
+  }
+
+  // Keys published in this repository (team/keys/), matched to agents by name.
+  const keyDir = join(ROOT, 'team/keys');
+  for (const f of readdirSync(keyDir).filter((x) => x.endsWith('.json'))) {
+    const k = readJson(join(keyDir, f));
+    const card = k?.agent && agents.get(k.agent);
+    if (card && !card.key) card.key = { fingerprint: k.fingerprint, signing_fingerprint: k.signing_fingerprint };
+    if (card) card.key_file = `team/keys/${f}`;
+  }
+
+  // Repositories wired to the CRM.
+  const repos = [];
+  const emailRepo = 'AgentiCCells/AgentiCCells__Cell__Email';
+  const emailRun = await lastRun(emailRepo, offline);
+  const purposes = { 'work/crm.dev.a': 'the CRM source: model, site, scripts, tests, notes (conductor.crm merges here)', 'work/crm.vault-app': 'helper: the CRM vault as an app', 'work/crm.llm': 'helper: the Ask panel and models', 'work/crm.onboarding': 'helper: onboarding and invites', 'work/crm.admin-dev': 'helper: this admin section and the join guide' };
+  for (const b of branches) {
+    const name = b.replace('origin/', '');
+    const last = commits(ROOT, b, 1)[0] || null;
+    // A helper branch: who pushes is read from its commits not yet on work/crm.dev.a.
+    const main = name === 'work/crm.dev.a';
+    const range = main ? b : `origin/work/crm.dev.a..${b}`;
+    const ahead = main ? null : Number(git(ROOT, 'rev-list', '--count', range) || 0);
+    repos.push({ repo: emailRepo, branch: name, purpose: purposes[name] || 'CRM work branch', visibility: 'public', last, ahead, pushers: pushers(ROOT, range), active: ago(last?.time, now) <= ACTIVE_DAYS, ci: emailRun, source: `git, read ${read}` });
+  }
+  for (const [cwd, repo, purpose] of [[tool, 'SovereignWebsite/Site__Tool__CRM', 'the live site, crm.tool.sovereignweb.site (Pages from dev)'], [conductor, 'SovereignWebsite/Site__Agent__Conductor', "conductor.crm's area: state, decisions, team"], [agentsCrm, 'SovereignWebsite/Site__Agent__CRM', "account C's CRM agents and the explainers (crm.agents.sovereignweb.site)"]]) {
+    const last = cwd ? commits(cwd, 'HEAD', 1)[0] : null;
+    repos.push({ repo, branch: 'dev', purpose, visibility: 'public', last, pushers: cwd ? pushers(cwd, 'HEAD') : [], active: ago(last?.time, now) <= ACTIVE_DAYS, ci: cwd ? await lastRun(repo, offline) : { state: 'not read', why: 'no clone given' }, source: cwd ? `git, read ${read}` : 'not read' });
+  }
+
+  const team = { schema: 'crm.admin.team/1', read, from: `AgentiCCells__Cell__Email ${emailHead}`, sessions_shown: SHOW_SESSIONS, agents: [...agents.values()].sort((a, b) => (a.account || 'z').localeCompare(b.account || 'z') || a.name.localeCompare(b.name)) };
+  const reposOut = { schema: 'crm.admin.repos/1', read, active_days: ACTIVE_DAYS, repos, vaults: VAULTS };
+  const decisionsOut = { schema: 'crm.admin.decisions/1', read, about: 'Open decisions by title, who decides and who waits. No contents.', decisions };
+
+  rmSync(out, { recursive: true, force: true });
+  mkdirSync(join(out, 'data'), { recursive: true });
+  const w = (p, s) => { mkdirSync(dirname(join(out, p)), { recursive: true }); writeFileSync(join(out, p), s); };
+  w('data/team.json', JSON.stringify(team, null, 1) + '\n');
+  w('data/repos.json', JSON.stringify(reposOut, null, 1) + '\n');
+  w('data/decisions.json', JSON.stringify(decisionsOut, null, 1) + '\n');
+  for (const [p, html] of Object.entries(renderPages({ team, repos: reposOut, decisions: decisionsOut }))) w(p, html);
+  return { out, agents: team.agents.length, repos: repos.length, open: decisions.filter((d) => d.state === 'open').length };
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const a = process.argv.slice(2); const opt = (k) => { const i = a.indexOf(k); return i >= 0 ? a[i + 1] : undefined; };
+  buildAdmin({ out: opt('--out'), tool: opt('--tool'), conductor: opt('--conductor'), agentsCrm: opt('--agents-crm'), offline: a.includes('--offline') })
+    .then((r) => console.log(`built ${r.out}: ${r.agents} agents, ${r.repos} repositories, ${r.open} open decisions`));
+}
