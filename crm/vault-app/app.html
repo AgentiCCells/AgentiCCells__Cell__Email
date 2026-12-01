@@ -57,6 +57,7 @@ input[type=search]{font:inherit;padding:6px 10px;border:1px solid var(--line);bo
 .md h4,.md h5,.md h6{margin:12px 0 6px}.md p{margin:0 0 10px}.md blockquote{margin:0 0 10px;padding-left:10px;border-left:3px solid var(--line);color:var(--mute)}.md code{background:var(--chip);padding:0 4px;border-radius:4px}details.note-doc summary{color:var(--ink);font-weight:600}
 .thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin-bottom:10px}.thumb{margin:0;background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden}.thumb img,.thumb .ph{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:var(--chip)}.thumb .ph{display:flex;align-items:center;justify-content:center;color:var(--mute);font-size:13px}.thumb figcaption{padding:6px 8px;font-size:13px;overflow-wrap:anywhere}details.inbox-item summary{color:var(--ink)}details.inbox-item .when{color:var(--mute);font-size:13px}
 .tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}.tabs button{font:inherit;font-size:14px;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:6px;padding:4px 10px;cursor:pointer}.tabs button[aria-selected=true]{background:var(--chip);border-color:var(--accent)}.tabs .n{margin-left:4px;opacity:.7;font-size:12px}.badge.ok{background:var(--chip);color:var(--ok)}details.mail-item summary,details.thread summary{color:var(--ink)}details.mail-item .when{color:var(--mute);font-size:13px}
+.options{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin:8px 0}.option{border:1px solid var(--line);border-radius:8px;padding:8px 10px}.option.rec{border-color:var(--accent)}.option.chosen{border-width:2px;border-color:var(--ok)}.option .badge{margin-left:6px}.decision h3{margin-top:0}
 footer{padding:16px;color:var(--mute);font-size:12.5px;text-align:center}
 @media (max-width:560px){header h1{font-size:20px}dl.kv{grid-template-columns:1fr}dl.kv dt{margin-top:6px}
  .tw{background:none;border:0;overflow:visible}
@@ -379,6 +380,25 @@ function threadsView() {
     t.messages.map(mailItem))));
 }
 
+// ---------- decisions (crm.decision/1): read-only here; answered in the CRM site ----------
+function decisionCard(d) {
+  const opt = (id) => (d.options || []).find((o) => o.id === id);
+  const ans = d.answer ? opt(d.answer.option) : null;
+  const overdue = !d.answer && d.due && d.due < new Date(NOW).toISOString().slice(0, 10);
+  return h('div', { class: 'card decision' },
+    h('h3', {}, unsecret(d.question || ''), ' ', d.answer ? h('span', { class: 'badge ok' }, 'answered') : h('span', { class: 'badge ' + (overdue ? 'bad' : 'warn') }, overdue ? 'overdue' : 'open')),
+    h('p', { class: 'note' }, 'About ', toOrg(d.org), d.due ? ` · due ${d.due}` : '', d.asked_by ? ` · asked by ${d.asked_by}` : '', d.asked_at ? ` on ${day(d.asked_at)}` : ''),
+    h('div', { class: 'options' }, (d.options || []).map((o) => h('div', { class: 'option' + (o.id === d.recommendation ? ' rec' : '') + (d.answer?.option === o.id ? ' chosen' : '') },
+      h('strong', {}, unsecret(o.label || o.id)), o.id === d.recommendation ? h('span', { class: 'badge' }, 'recommended') : null, d.answer?.option === o.id ? h('span', { class: 'badge ok' }, 'chosen') : null,
+      o.then ? h('div', { class: 'note' }, 'Then: ', unsecret(o.then)) : null))),
+    d.why ? h('p', {}, h('strong', {}, 'Why: '), unsecret(d.why)) : null,
+    (d.context || []).length ? h('ul', {}, d.context.map((c) => h('li', {}, unsecret(String(c))))) : null,
+    (d.blocks || []).length ? h('p', {}, 'Waiting on it: ', d.blocks.map((id, i) => [i ? ', ' : '', toPerson(id)])) : null,
+    d.answer ? h('p', {}, h('strong', {}, 'Answer: '), unsecret(ans?.label || d.answer.option), ` by ${d.answer.by}, ${when(d.answer.at)}`, d.answer.note ? ` (${unsecret(d.answer.note)})` : '')
+      : h('p', { class: 'note' }, 'Answer it in the CRM site; this page only shows it.'),
+    raw(d));
+}
+
 // ---------- state and routing (in-page; never assigns location.hash) ----------
 let NOW = Date.now(), V = null, ALL = [], FOLDERS = {}, ORG_FOLDERS = {}, ERRORS = [], DEMO_MODE = false, route = { view: 'overview' }, trail = [];
 const byId = (list, id, key = 'id') => list.find((x) => x[key] === id) || null;
@@ -401,6 +421,7 @@ const VIEWS = [
   ['onboarding', 'Onboarding', () => (V.onboarding || []).length],
   ['drafts', 'Drafts', () => (V.outbox || []).length + (V.drafts || []).length],
   ['inbox', 'Inbox', () => inboxes().reduce((n, x) => n + x.items.length, 0) + Object.values(V.mailboxes || {}).reduce((n, b) => n + b.waiting.length + b.inbox.length, 0)],
+  ['decisions', 'Decisions', () => (V.decisions || []).filter((d) => !d.answer).length],
   ['files', 'All files', () => ALL.length],
 ];
 // The menu from the vault's manifest (manifest.sections, the CRM site's ids; CRM.sectionsFor). Only when the vault lists
@@ -500,6 +521,7 @@ const VIEW_FNS = {
       h('h2', {}, o.name || id, o.synthetic ? h('span', { class: 'badge warn' }, 'made up') : null),
       h('div', { class: 'card' }, kv([['Domain', o.domain], ['Kind', o.kind], ['Added', [o.added_by, when(o.added_at)].filter(Boolean).join(', ')], ['Record', o.schema]]), raw(o)),
       h('h3', {}, 'Lead'), lead ? h('div', { class: 'card' }, leadKv(lead), raw(lead)) : h('p', { class: 'note' }, 'No lead row.'),
+      (V.decisions || []).some((d) => d.org === id) ? [h('h3', {}, 'Decision'), (V.decisions || []).filter((d) => d.org === id).map(decisionCard)] : null,
       h('h3', {}, 'People'), table([['Name', (p) => toPerson(p.id)], ['Role', (p) => p.role || ''], ['Email', (p) => (p.emails || [])[0] || '', 'wrap']], V.people.filter((p) => p.org === id), 'No people.'),
       h('h3', {}, 'Actions'), actionsTable(acts, true),
       h('h3', {}, 'Drafts'), draftsTable(CRM.outbox(V, id), (V.drafts || []).filter((d) => d.org === id)),
@@ -544,6 +566,10 @@ const VIEW_FNS = {
       boxes.length ? boxes.map((b) => [h('h4', {}, b.kind === 'person' ? toPerson(b.id) : toOrg(b.id)), inboxPanel(b.items)]) : h('p', { class: 'note' }, "Nothing in anyone's inbox folder."));
   },
   mailbox({ id }) { return mailboxView(id); },
+  decisions() {
+    const ds = [...(V.decisions || [])].sort((a, b) => (!!a.answer - !!b.answer) || String(a.due || '9').localeCompare(String(b.due || '9')));
+    return h('div', {}, h('h2', {}, 'Decisions'), ds.length ? ds.map(decisionCard) : h('p', { class: 'note' }, 'No decisions waiting.'));
+  },
   files() {
     let q = '';
     const box = h('div', {});

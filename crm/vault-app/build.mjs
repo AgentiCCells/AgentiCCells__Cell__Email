@@ -44,6 +44,7 @@ export function demoFiles() {
   const p01 = JSON.parse(files['people/p01.json']);
   files['drafts/d-demo-01.json'] = j({ v: 1, id: 'd-demo-01', crm: { org: 'o01', person: 'p01' }, to: [p01.emails[0]], subject: 'The slides from Monday', text: 'Hi ' + p01.first + ',\n\nHere are the slides, as promised.\n\nBest wishes,\nDemo User\n', attachments: [], created_at: '2026-11-24T09:00:00Z', created_by: 'Owner A' });
   files['drafts/d-demo-01.approved.json'] = j({ draft_id: 'd-demo-01', draft_sha256: '0'.repeat(64), key_fingerprint: 'sha256:0000000000000004', signed_at: '2026-11-24T10:00:00Z', batch_id: 'b-demo-01', sig: 'demo' });
+  files['crm/decisions/o01.json'] = j({ schema: 'crm.decision/1', org: 'o01', question: 'Send the proposal this week?', options: [{ id: 'yes', label: 'Yes', then: 'Owner A sends it on Friday' }, { id: 'no', label: 'Not yet', then: 'Wait for their budget' }], recommendation: 'yes', why: 'They asked twice (made up).', context: ['Met at a conference talk', 'Budget unknown'], blocks: ['p01'], asked_by: 'Owner A', asked_at: '2026-11-22T09:00:00Z', due: '2026-11-25' });
   files['people/p01/notes/2026-11-20-coffee.md'] = '# Coffee after the talk\n\nMade up. Wants the slides; follow up on Monday.\n';
   return { schema: 'crm.vault-app.demo/1', synthetic: true, files };
 }

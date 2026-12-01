@@ -22,6 +22,7 @@ function mockVault(mail) {
     'orgs/o1/notes/2026-12-01-call.md': '# Call with Example Org\n\nThey want a **pilot**.\n',
     'orgs/o1/inbox/2026-12-01T11-00-00Z-c.json': JSON.stringify({ id: 'not-a-company', subject: 'Company inbox item' }),
     'crm/leads/o1.json': JSON.stringify({ schema: 'crm.lead/1', org: 'o1', stage: 'new', owner: 'A' }),
+    'crm/decisions/o1.json': JSON.stringify({ schema: 'crm.decision/1', org: 'o1', question: 'Start the pilot?', options: [{ id: 'go', label: 'Go' }, { id: 'wait', label: 'Wait <b>x</b>', then: 'ask again in January' }], recommendation: 'go', why: 'Made up.', blocks: ['p1'], asked_by: 'A', asked_at: '2026-12-01T08:00:00Z', due: '2026-12-05', answer: { option: 'wait', by: 'Dinis', at: '2026-12-01T09:00:00Z' } }),
     'people/p1/person.json': JSON.stringify({ schema: 'crm.person/1', id: 'p1', name: 'Pat Example', emails: ['pat@example.org'], org: 'o1' }),
     'people/p1/inbox/2026-12-01-x.json': JSON.stringify({ schema: 'crm.inbox/1', note: 'not a person' }),
     'people/p1/notes/2026-12-01-hello.md': '# Coffee notes\n\nMet at the **meetup**; wants `slides`.\n\n- one\n- two\n\n<img src=x onerror="window.__xss=1">\n\nTheir code ' + k1('Q', 'R') + ' should be hidden.\n',
@@ -101,7 +102,7 @@ async function mailFixture() {
     const text = () => p.evaluate(() => document.body.innerText);
     const prose = () => p.evaluate(() => { const c = document.body.cloneNode(true); c.querySelectorAll('pre, script, style').forEach((e) => e.remove()); return c.textContent; });
     let words = '';
-    const VIEW = { 'Follow-ups': 'followups', Overview: 'overview', People: 'people', Companies: 'orgs', Leads: 'leads', Actions: 'actions', Keys: 'keys', Onboarding: 'onboarding', Drafts: 'drafts', Inbox: 'inbox', 'All files': 'files' };
+    const VIEW = { Decisions: 'decisions', 'Follow-ups': 'followups', Overview: 'overview', People: 'people', Companies: 'orgs', Leads: 'leads', Actions: 'actions', Keys: 'keys', Onboarding: 'onboarding', Drafts: 'drafts', Inbox: 'inbox', 'All files': 'files' };
     const nav = async (v) => { const b = await p.$(`nav button[data-view="${VIEW[v]}"]`); if (b) await b.click(); return !!b; };
     if (mode === 'demo') {
       await nav('Follow-ups');
@@ -145,7 +146,7 @@ async function mailFixture() {
       if (!heads.includes('Pat Example') || !heads.includes('Example Org')) fails.push(`sg@${width}: the Inbox view does not gather every inbox (${heads.join(', ')})`);
     }
     let all = await text(); words += await prose();
-    for (const v of ['People', 'Companies', 'Leads', 'Follow-ups', 'Actions', 'Keys', 'Onboarding', 'Drafts', 'Inbox', 'All files', 'Overview']) { await nav(v); all += await text(); words += await prose(); }
+    for (const v of ['People', 'Companies', 'Leads', 'Decisions', 'Follow-ups', 'Actions', 'Keys', 'Onboarding', 'Drafts', 'Inbox', 'All files', 'Overview']) { await nav(v); all += await text(); words += await prose(); }
     await nav('People'); await p.click('main table .link'); all += await text(); words += await prose();
     await nav('Keys'); for (const d of await p.$$('main details')) await d.evaluate((e) => { e.open = true; }); all += await text(); words += await prose();
     await nav('All files');
@@ -161,6 +162,9 @@ async function mailFixture() {
       if (ppl !== 2) fails.push(`sg@${width}: expected 2 people, got ${ppl}`);
       await p.click('main table .link:has-text("Pat Example")');
       const t = await text();
+      await nav('Companies'); await p.click('main table .link:has-text("Example Org")');
+      const dec = await p.$eval('main .decision', (d) => ({ text: d.innerText, chosen: d.querySelector('.option.chosen strong')?.textContent, rec: d.querySelector('.option.rec strong')?.textContent, b: d.querySelectorAll('.option b').length }));
+      if (dec.chosen !== 'Wait <b>x</b>' || dec.rec !== 'Go' || dec.b || !/answered/.test(dec.text) || !/Pat Example/.test(dec.text)) fails.push(`sg@${width}: the decision is not shown right (${JSON.stringify(dec).slice(0, 160)})`);
       await nav('Companies');
       const orgs = await p.$$eval('main tbody tr', (r) => r.length);
       if (orgs !== 1) fails.push(`sg@${width}: expected 1 company, got ${orgs}`);
