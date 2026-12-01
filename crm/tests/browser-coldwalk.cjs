@@ -45,6 +45,8 @@ const check = (ok, what) => { if (!ok) errors.push(what); };
     check(!!(await p.$('.open-link a[href="#/open"]')), `${width} You: no quiet link to Open with a vault key`);
     // A code sealed to another browser's key: a plain reason with both fingerprints (org-task0026).
     const other = JSON.stringify({ v: 1, kind: 'pki.sgit.ai/qr/sealed/v1', to: 'sha256:0123456789abcdef', code: 'm1.0123456789abcdef.AAAA.AAAA.AAAA' });
+    // Step 3 is folded until the key is sent (org-task0032): open it to paste.
+    if (!(await p.$eval('details.step3', (d) => d.open))) await p.click('details.step3 > summary');
     await p.fill('#rc-text', other); await p.click('#receive [type=submit]');
     await p.waitForFunction(() => /Not opened/.test(document.querySelector('#rc-status')?.textContent || ''), null, { timeout: 15000 }).catch(() => {});
     const why = ((await p.textContent('#rc-status')) || '').trim();
