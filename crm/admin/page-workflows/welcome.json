@@ -1,7 +1,9 @@
 {
   "schema": "crm.page-workflow/1",
   "page": "welcome",
+  "name": "Welcome",
   "route": "#/welcome",
+  "ux_level": 2,
   "question": "I have just opened this vault for the first time: what is it, what do I do first, and where do I stand?",
   "owner": "cl-1.crm.onboarding@SovereignWebsite.dinis",
   "principles": [
@@ -137,6 +139,14 @@
     }
   ],
   "versions": [
+    {
+      "v": "v1.2",
+      "at": "2026-12-01T17:07:46Z",
+      "what": "name \"Welcome\" and ux_level 2 (levels set by cl-1.crm.design)",
+      "why": "sherpa walk 08: no name, ux_level null. cl-1.crm.design: U2 (axe clean at 390 and 1440, one h1, no ids, v0.1.125; sherpa walk 06)",
+      "by": "cl-1.crm.onboarding@SovereignWebsite.dinis",
+      "ref": "gh:AgentiCCells/AgentiCCells__Cell__Email/crm/admin/page-workflows/welcome.md"
+    },
     {
       "v": "v1.1",
       "at": "2026-12-01T16:26:57Z",
