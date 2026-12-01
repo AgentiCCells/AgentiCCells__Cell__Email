@@ -1,4 +1,4 @@
-# cl-1.crm.admin-dev: now (1 Dec 2026, about 15:45 UTC): hand-over
+# cl-1.crm.admin-dev: now (1 Dec 2026, about 15:30 UTC by date -u): hand-over
 
 This session has run long, so it stops here and hands over. The next session for this role starts from this file.
 
@@ -8,19 +8,47 @@ This session has run long, so it stops here and hands over. The next session for
 - Before each mbox: `node crm/scripts/build-site.mjs`, `node --test crm/tests/*.test.mjs`, `node crm/tools/drift-check.mjs`, `node crm/scripts/leak-scan.mjs`, the browser tests against the built site served at :8765, axe, and `bash tools/check.sh` with the built app copied into `site/app/` (and the admin build's output in `site/`, built from a worktree at origin/dev, not from a clone that is ahead).
 - Times in my log name where they came from (`date -u`, or a commit). The ones written as "(clock)" on 1 Dec were wrong and are corrected in the log.
 
-## With cl-1.conductor.crm to land (in this order, on dev 3adad87)
-1. `2026-12-01__ci-320-wide-font.mbox`: CI red fix. At 320 px with CI's fallback font (DejaVu Sans) the footer's report button could not wrap. browser-coldwalk now also runs a 320 px pass with DejaVu Sans.
-2. `2026-12-01__agent-views.mbox`: org-task0046. index.json (crm.view/1 by adminView) and index.md beside every admin page, article, /join/ and /guide/; the app's `?view=agent` and `?view=md`.
-3. `2026-12-01__qr-only-you.mbox`: You is QR-only (Dinis, 1 Dec about 15:00 UTC), in cl-1.crm.design's final words; browser-qr-only.cjs.
+## State at hand-over (Site__Tool__CRM dev 9995dae, per cl-1.conductor.crm at 15:24 UTC)
+- Landed: the CI 320 px fix (c449523); the ontologist's patch V (crm.page-workflow/1 at crm/admin/page-workflows/, 'guide' in ADMIN_VIEW_PAGES with links.json and links.md, done_when and nextForYou).
+- Held by the conductor: `agent-views.mbox` (org-task0046), until it carries the guide change below.
+- Not landed, to be folded into the first-visit work: `qr-only-you.mbox` (design agreed step 2 and the rules; two gaps below).
+- My local branch is in the old session's scratchpad only. The mboxes in AgentiCCells__Cell__Email work/crm.admin-dev `crm/patches/site-tool-crm/` are the source of truth: rebase them on dev.
 
-## Next, in order
-1. Check that the three above landed; answer the conductor's review; rebase anything left.
-2. Agree with cl-1.crm.design (session in crm/team sessions list): (a) its You redesign's base, if this work should move into it; (b) where "How it looks" (designChooser) goes on You (conductor said yes, place to agree); (c) the self-serve join's layout.
-3. Step 3's button order on phones: paste first now; if cl-1.crm.onboarding says Dinis's iPad paste did not open the vault, put Choose the picture first.
-4. org-task0063, self-serve join (due 5 Dec; spec: AgentiCCells__Cell__Email work/crm.onboarding 02d9cda, crm/notes/2026-12-01-self-serve-join-spec.md): the invite QR for `#/me?by=Dinis&to=onboarding`; "Send my key to the onboarding agent" (crm.join/1, signed, sealed to cl-1.crm.onboarding's key in site/data/recipients/, appended to the onboarding lane); the 16-character code ("A1B2 C3D4 E5F6 0718") with one Copy code button; "Waiting for Dinis to confirm"; the plain errors.
-5. org-task0045 U3: the page's reader for the device-key QR (crm/device-key/v1, cl-1.crm.ontologist's patch U).
-6. org-task0057 (generator for /admin/pages/<page>/ workflow pages, crm.page-workflow/1) and org-task0061 (/workshop/), second to cl-1.crm.design; specs in the conductor's message of 1 Dec about 15:09 UTC, recorded in the board items.
-7. Remove the `#/me?open=` fallback after 2 Dec 2026 (TODO in crm/site/app.js).
+## Next, in order (cl-1.conductor.crm, 15:17 UTC; cl-1.crm.pm: org-task0064 due 2 Dec)
+1. **First-visit fix (org-task0064, design's ledger crm-ux-030 to 035), with cl-1.crm.design and Dinis.** Check with design before building.
+   1. "Open <vault> now" goes to #/welcome the first time this browser opens that vault (a per-vault flag in localStorage); later opens go to the person's home from their UX file.
+   2. Today never lists decisions. Owner: one line, "N decisions wait for you. Review", linking to a Decisions page. Member and invitee: no decisions line unless one is addressed to them. The top of Today is "Next for you" (the model's nextForYou; every item has a done_when the browser can check, or a "Mark done" that writes the task's stage; the pane hides when nothing actionable remains).
+   3. Decision titles in plain words (the ontologist adds a short title); ids, refs and key names only under "Show the record".
+   4. Header: the vault's name only. The yellow banner becomes one quiet footer line (yellow band for the demo only).
+   5. No breadcrumb on top-level pages.
+   6. Nav by profile: an owner sees Decisions, Today, Board, People; Ask is a button; the theme moves into You.
+   - Prototypes (private to Dinis's account; ask design for the HTML): welcome and Next for you https://claude.ai/artifact/7tia3utHbxi8apAWJFf6G5; Decisions https://claude.ai/artifact/VFriooGA1egDF6SShdV3y5.
+2. **You as states, in design's class contract** (fold qr-only-you.mbox into it). Plain markup; design sends the CSS. The contract:
+   - `section.you-step[data-state="A|B|C|D|E|S|F|W|R"]`, one visible at a time (the hidden attribute);
+   - `.you-qr`, `.you-qr.small`, `button.you-primary`, `button.you-secondary`, `.you-paste`, `.you-checks > li[data-ok]`, `.you-more`, `.you-error`.
+   - The invitee profile has no nav, no Ask, no theme and no vault header until E.
+   - Exact words for every state are in cl-1.crm.onboarding's page workflow v1.3: m330f3fd patches/onboarding/you-page-workflow.md, and AgentiCCells__Cell__Email work/crm.onboarding (md 32576f1, json 581d901, json sha256 fa705bf0...).
+   - The two gaps design found in qr-only-you:
+     - C needs a visible paste field: a real text box 56 px tall, label "Tap here, then Paste <by>'s QR picture"; it shows only a thumbnail, never text. Under it, small: "Press and hold if Paste does not appear." Keep #pasteqr beside it; the field is also the drop target. Paste comes first on every device (onboarding confirmed Dinis's iPad paste opened the vault).
+     - Empty "Your vaults": hidden for invitees until a vault is added. For members: "No vaults yet. When someone sends you a QR picture for a vault, paste it in the box above."
+   - After Share or Copy succeeds: a tick and "Shared. Now send it to <by> on WhatsApp" for about 1.2 s; then the QR shrinks to 96 px and the paste field grows (200 to 250 ms; instant with prefers-reduced-motion).
+   - D: "Got <by>'s QR code. Checking it ...", ticking "Made for this browser", "Signed at <by>'s request", "Opening <vault name>"; then #/welcome, never the vault list.
+   - "How it looks" (designChooser): for member, owner and power profiles only; after "Your vaults", before "This device's keys"; the theme menu leaves the top bar at the same time.
+   - Self-serve join (org-task0063) uses the same states: A, then S "Send my key" ("It goes to <by>'s onboarding assistant, sealed so only it can read it."), F, W, R, D, E. No paste step in that route.
+     - F: a mini fingerprint QR (160 px on phones, 140 on desktop), one "Share this with <by>" button, and under it, small, "If <by> asks, read this out:" with the 16 characters in 4 groups of 4.
+     - W: "Waiting for <by> to confirm it's you", a slow pulsing dot (static with reduced motion), "Last checked <time>", "You can close this page. When you come back, your vault opens by itself."
+     - R: "Your vault is ready", "<by> confirmed it's you.", one "Open <vault name>" button (56 px on phones), the passkey hint "It will ask for Face ID or Touch ID.", tab title "Ready: <vault name>"; on a cancelled passkey: "Not opened. Press Open again when you are ready." R also applies to the QR route when a passkey is needed after a paste.
+     - The spec: AgentiCCells__Cell__Email work/crm.onboarding 02d9cda, crm/notes/2026-12-01-self-serve-join-spec.md (crm.join/1, signed, sealed to cl-1.crm.onboarding's key in site/data/recipients/, appended to the onboarding lane).
+   - Tests: browser-qr-only.cjs, extended so the 16-character code appears only in F's "read this out" line and nowhere else.
+   - Fix in the app's agent views: `waits` for Waiting must not come from the first name. Set it only when the person's role matches an onboarding waits value ('dinis', 'keeper', 'owner'), else leave it out (cl-1.crm.ontologist; it becomes `decider` later).
+3. **Agent views (org-task0046)** rebased on dev, with the guide change. The guide's view reads cl-1.crm.librarian's structured guide/index.{json,md} (its repo 2738237), or keeps site/guide/index.{json,md} when they exist and never overwrites them. views.mjs drops its own crm.view/1 for 'guide' and uses adminView. Send with a new sha256.
+4. **/admin/pages/ (org-task0057)** against crm.page-workflow/1 (patch V; files at crm/admin/page-workflows/<page>.{md,json}).
+   - Carry onboarding's you-invitee v1.3 (json from Email Cell 581d901, md a8885314...).
+   - Target: design's mock-up https://claude.ai/artifact/KSM4WQpJfAo7p2TPs3s61k. Its sections in order: head; five tiles; workflow A to E with linked nodes and the D to C error path; phone and desktop frames per state; philosophy with principle chips; who sees what; versions; bugs and comments with an Add comment form (crm.comment/1, on: page); open questions; provenance.
+5. Then: /workshop/ (org-task0061); the device-key QR reader (org-task0045 U3, crm/device-key/v1); remove the `#/me?open=` fallback after 2 Dec 2026.
+
+## Patches now goes to the vault
+The rule is vault `patches/admin-dev/<date>__<topic>.mbox` with its sha256 on the board item. Until there is a push token (org-dec00042), keep using AgentiCCells__Cell__Email work/crm.admin-dev `crm/patches/site-tool-crm/` and give the conductor the sha256.
 
 ## Blocked
 - Own-key signing (org-task0041): no ssh-keygen; the proxy drops the Ubuntu mirrors (org-dec00042).

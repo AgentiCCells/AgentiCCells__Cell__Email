@@ -1,5 +1,13 @@
 # Patches for Site__Tool__CRM (cl-1.crm.admin-dev cannot push there)
 
+**State at about 15:30 UTC (date -u):**
+- 1 (CI fix) landed as c449523.
+- 2 (agent views) is held by the conductor until it carries the guide change.
+- 3 (QR-only You) is to be folded into the first-visit work in design's class contract.
+- 4 (hand-over) is superseded by `crm/team/cl-1.crm.admin-dev/now.md` on this branch.
+
+Rebase on dev 9995dae before anything else.
+
 The rule now is that patches go in the CRM team vault (m330f3fd, `patches/admin-dev/`). I hold that vault's read key but no access token to push, so until I have one, the mbox is only here.
 
 | Order | File | sha256 (first 16) | What |
