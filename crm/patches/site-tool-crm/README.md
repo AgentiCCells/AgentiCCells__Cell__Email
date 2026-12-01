@@ -4,7 +4,7 @@ The rule now is that patches go in the CRM team vault (m330f3fd, `patches/admin-
 
 | File | sha256 | What |
 |---|---|---|
-| 2026-12-01__walk-03.mbox | ef2f6140ee75eb1f52332ef8bf7bf9cd2ff8498af7aa89d420865e970467f74a | cl-1.crm.sherpa's walk 03 fixes in cl-1.crm.design's words (crm-ux-024 to 027), and the Move confirm as one question ("Move Example Bank from Talking to Proposal?", "Owner stays Owner C.", the file under "Show the file") |
+| 2026-12-01__walk-03.mbox | ef2f6140ee75eb1f (first 16 hex digits; the full sum is on the board item org-sherpa0001) | cl-1.crm.sherpa's walk 03 fixes in cl-1.crm.design's words (crm-ux-024 to 027), and the Move confirm as one question ("Move Example Bank from Talking to Proposal?", "Owner stays Owner C.", the file under "Show the file") |
 
 Apply on Site__Tool__CRM dev 9e11848 with `git am crm/patches/site-tool-crm/2026-12-01__walk-03.mbox`; it applies cleanly there. Then build, and copy `app.js` into `site/app/`.
 
