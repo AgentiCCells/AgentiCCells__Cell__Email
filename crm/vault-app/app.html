@@ -447,6 +447,43 @@ function renderNav() {
   const { main, more } = menu();
   document.getElementById('nav').replaceChildren(...main.map(btn), ...(more.length ? [h('span', { class: 'more' }, 'More'), ...more.map(btn)] : []));
 }
+// ---------- what the current view shows, for a panel that talks about it (cl-1.crm.llm, 1 Dec 2026) ----------
+// window.__crmView = { title, vault, view, records: [{ kind, data }] }: only what this view shows, already redacted
+// (redact(): secret-named fields and key-shaped text become [hidden]); key records carry fingerprints only. A panel must
+// read this, never V or RAWTEXT. Set on every render.
+const keyView = (k) => ({ person: k.person, label: k.label, fp: k.fp, enc_fp: k.enc_fp, how: k.how, verified_by: k.verified_by, verified_at: k.verified_at });
+const mailView = (m) => ({ mailbox: m.box, folder: m.folder, from: m.from, to: m.to, date: m.date, subject: m.subject, kind: m.kind, message_id: m.message_id, in_reply_to: m.in_reply_to, body: m.multipart ? '(multipart)' : m.body, signed: !!m.sig });
+function viewContext(r) {
+  const R = (kind, list) => (list || []).map((data) => ({ kind, data })), one = (kind, x) => (x ? [{ kind, data: x }] : []);
+  switch (r.view) {
+    case 'people': return ['People', R('person', CRM.contacts(V))];
+    case 'person': { const p = byId(V.people, r.id); return [p?.name || r.id, [...one('person', p), ...one('org', byId(V.orgs, p?.org)), ...R('key', (V.keys || []).filter((k) => k.person === r.id).map(keyView)), ...R('action', (V.actions || []).filter((a) => a.person === r.id)), ...R('draft', CRM.outbox(V).filter((o) => o.draft.crm?.person === r.id).map((o) => ({ ...o.draft, state: o.state }))), ...R('file', ['notes', 'files', 'inbox'].flatMap((k) => (FOLDERS[r.id]?.[k] || []).map((f) => ({ folder: k, path: f.path, size: f.size }))))]]; }
+    case 'orgs': return ['Companies', R('org', V.orgs)];
+    case 'org': { const o = byId(V.orgs, r.id); return [o?.name || r.id, [...one('org', o), ...one('lead', byId(V.leads, r.id, 'org')), ...R('decision', (V.decisions || []).filter((d) => d.org === r.id)), ...R('person', V.people.filter((p) => p.org === r.id)), ...R('action', (V.actions || []).filter((a) => a.org === r.id)), ...R('onboarding', (V.onboarding || []).filter((x) => x.org === r.id))]]; }
+    case 'leads': return ['Leads', R('lead', V.leads.map((l) => ({ ...l, org_name: orgName(l.org), stage_name: stageName(l.stage) })))];
+    case 'followups': return ['Follow-ups', R('follow-up', CRM.followUps(V, NOW).map((f) => ({ ...f, org_name: orgName(f.org), person_name: personName(f.person) })))];
+    case 'actions': return ['Actions', R('action', V.actions)];
+    case 'keys': return ['Keys', R('key', (V.keys || []).map(keyView))];
+    case 'onboarding': return ['Onboarding', R('onboarding', V.onboarding)];
+    case 'drafts': return ['Drafts', R('draft', CRM.outbox(V).map((o) => ({ ...o.draft, state: o.state })))];
+    case 'draft': { const o = CRM.outbox(V).find((x) => x.draft.id === r.id); return [o?.draft.subject || r.id, one('draft', o && { ...o.draft, state: o.state, approved_at: o.approved?.signed_at || null })]; }
+    case 'decisions': return ['Decisions', R('decision', V.decisions)];
+    case 'inbox': return ['Inbox', [...R('mailbox', Object.entries(V.mailboxes || {}).map(([a, b]) => ({ mailbox: a, waiting: b.waiting.length, inbox: b.inbox.length, done: b.done.length, sent: Object.values(b.outbox).flat().length }))), ...R('conversation', CRM.emailThreads(V).map((t) => ({ subject: t.subject, people: t.people, messages: t.messages.length, last: t.last ? new Date(t.last).toISOString() : null })))]];
+    case 'mailbox': { const b = V.mailboxes?.[r.id]; return [r.id, b ? R('mail', [...b.waiting, ...b.inbox, ...b.done, ...Object.values(b.outbox).flat()].map(mailView)) : []]; }
+    case 'files': return ['All files', R('file', ALL.map((f) => ({ path: f.path, size: f.size })))];
+    case 'file': return [r.path, one('file', { path: r.path, text: RAWTEXT[r.path] ?? null })];
+    case 'checks': return ['Checks', R('check', ERRORS.map((e) => ({ message: e })))];
+    default: return ['Overview', [...one('manifest', V.manifest), ...R('stage', V.stages), ...one('counts', Object.fromEntries(VIEWS.slice(1).map(([id, , n]) => [id, n()]))), ...R('check', ERRORS.map((e) => ({ message: e })))]];
+  }
+}
+function publishView(r) {
+  try {
+    const [title, records] = viewContext(r);
+    window.__crmView = Object.freeze({ title: unsecret(String(title)), vault: V.manifest?.name || null, view: r.view, records: records.map((x) => ({ kind: x.kind, data: redact(x.data) })) });
+  } catch (e) { window.__crmView = Object.freeze({ title: 'unavailable', vault: V?.manifest?.name || null, view: r.view, records: [], error: e.message }); }
+  try { window.dispatchEvent(new CustomEvent('crm:view')); } catch (e) {}
+}
+
 function render() {
   renderNav();
   const main = document.getElementById('main');
@@ -455,6 +492,7 @@ function render() {
   if (trail.length) kids.push(h('div', { class: 'crumbs' }, link('‹ Back', back)));
   try { kids.push(v(route)); } catch (e) { kids.push(h('div', { class: 'msg bad' }, 'This view could not be shown: ' + e.message)); }
   main.replaceChildren(...kids);
+  publishView(route);
 }
 
 // ---------- viewers ----------

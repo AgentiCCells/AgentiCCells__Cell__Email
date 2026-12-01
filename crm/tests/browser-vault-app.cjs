@@ -154,6 +154,15 @@ async function mailFixture() {
     for (let i = 0; i < n; i++) { await p.locator('main table .link').nth(i).click(); all += await text(); words += await prose(); await nav('All files'); }
     if (/\bnull\b|\bundefined\b|\[object Object\]/.test(words)) fails.push(`${mode}@${width}: stray null, undefined or [object Object] on the page`);
     if (/k1\.[A-Za-z0-9_-]{40,}/.test(all)) fails.push(`${mode}@${width}: a key code reached the page`);
+    // window.__crmView: what each view shows, redacted, for the Ask panel; never a key code or a secret field
+    for (const v of ['Overview', 'People', 'Keys', 'Inbox', 'All files']) {
+      if (!(await nav(v))) continue;
+      const cv = await p.evaluate(() => JSON.stringify(window.__crmView || null));
+      if (!cv || cv === 'null') { fails.push(`${mode}@${width}: no __crmView on ${v}`); continue; }
+      if (/k1\.[A-Za-z0-9_-]{40,}/.test(cv) || /"(code|verifier|sig)":"(?!\[hidden\])/.test(cv)) fails.push(`${mode}@${width}: __crmView on ${v} carries a secret`);
+      if (v === 'Keys' && mode === 'sg' && !cv.includes('sha256:1111111111111111')) fails.push(`${mode}@${width}: __crmView on Keys lacks the fingerprint`);
+    }
+    if (mode === 'sg') { await nav('People'); await p.click('main table .link:has-text("Pat Example")'); const cv = await p.evaluate(() => window.__crmView); if (cv.title !== 'Pat Example' || !cv.records.some((x) => x.kind === 'key' && x.data.fp === 'sha256:1111111111111111' && !('code' in x.data))) fails.push(`${mode}@${width}: __crmView on a person is wrong`); }
     const sw = await p.evaluate(() => document.documentElement.scrollWidth);
     if (sw > width + 1) fails.push(`${mode}@${width}: horizontal scroll (${sw} px)`);
     if (mode === 'sg') {
