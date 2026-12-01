@@ -612,7 +612,7 @@ test('sections: the menu from the manifest, with the old menu as the default; ab
   assert.deepEqual(checkCrm(readVault({ 'manifest.json': JSON.stringify({ schema: 'crm.vault/1', sections: 'people' }) })), ['manifest: sections is not a list']);
 });
 
-test('decisions: crm.decision/1 checked, answered with the exact files, the item moves to Done (Dinis Cruz, 1 Dec 2026)', async () => {
+test('decisions: crm.decision/1 checked, answered with the exact files, the item moves to the stage marked done (Dinis Cruz, 1 Dec 2026)', async () => {
   const { newVaultFiles, companyFiles, personFile, decisionFor, answerFiles, decisionGraph, checkCrm: check } = await import('../model/crm.mjs');
   const at = '2026-12-01T03:00:00Z', files = {}, put = (fs) => { for (const f of fs) files[f.path] = f.text; };
   put(newVaultFiles({ owner: 'Owner A', at, name: 'T' })); let v = readVault(files);
@@ -623,6 +623,12 @@ test('decisions: crm.decision/1 checked, answered with the exact files, the item
   assert.deepEqual(check(v), []);
   assert.equal(decisionFor(v, 'org-dec00001').question, 'Rotate the key?');
   assert.deepEqual(decisionGraph(v, 'org-dec00001').blocks.map((b) => b.name), ['agent.one']);
+  // With no stage marked done, the answer is recorded and the lead stays (a decision is not a deal won: cl-1.crm.ontologist).
+  const kept = answerFiles(v, 'org-dec00001', { option: 'yes', by: 'Owner A', at });
+  assert.deepEqual(kept.map((f) => f.path), ['crm/decisions/org-dec00001.json']);
+  // A vault whose Done stage is marked moves the item there, as Dinis asked.
+  const st = JSON.parse(files['crm/stages.json']);
+  files['crm/stages.json'] = JSON.stringify({ ...st, stages: st.stages.map((x) => (x.id === 'won' ? { ...x, name: 'Done', done: true } : x)) }); v = readVault(files);
   const out = answerFiles(v, 'org-dec00001', { option: 'yes', note: 'go', by: 'Owner A', at });
   assert.deepEqual(out.map((f) => f.path), ['crm/decisions/org-dec00001.json', 'crm/leads/org-dec00001.json']);
   assert.deepEqual(out[0].record.answer, { option: 'yes', note: 'go', by: 'Owner A', at });
@@ -714,33 +720,42 @@ test('agent mail SEND: the mailroom copy and the outbox copy, numbering, ids wit
   assert.ok(!/\r\nBcc:/.test(inj.split('\r\n\r\n')[0]), 'no header can be injected through the subject');
 });
 
-test('reader checks as warnings, one VAULT_SCHEMAS, ISO with fractional seconds read and written without (org-task0021)', async () => {
-  // Checks from cl-1.crm.ontologist via cl-1.conductor.crm, 1 Dec 2026. By cl-1.crm.vault-app@SovereignWebsite.dinis.
-  const { crmWarnings, VAULT_SCHEMAS, isoSeconds, actionFile, followUps } = await import('../model/crm.mjs');
-  assert.deepEqual(VAULT_SCHEMAS, ['crm.vault/1', 'crm.demo/1']);
+test('reader checks as warnings to the ontologist spec, VAULT_SCHEMAS, ISO with fractional seconds (org-task0021)', async () => {
+  // To cl-1.crm.ontologist's spec (2026-12-01-reader-checks-spec.md). By cl-1.crm.vault-app@SovereignWebsite.dinis.
+  const { crmWarnings, VAULT_SCHEMAS, WRITABLE_SCHEMAS, isoSeconds, actionFile, followUps, timeline } = await import('../model/crm.mjs');
+  const { CRM_SCHEMAS } = await import('../site/vault.js');
+  assert.deepEqual(Object.keys(VAULT_SCHEMAS), ['crm.vault/1', 'crm.demo/1', 'demo.twin/1']);
+  assert.deepEqual(WRITABLE_SCHEMAS, ['crm.vault/1', 'crm.demo/1']);
+  assert.deepEqual(CRM_SCHEMAS, WRITABLE_SCHEMAS);
   const j = (o) => JSON.stringify(o);
   const files = {
-    'orgs/o1/org.json': j({ schema: 'crm.org/1', id: 'o1', name: 'Example Org' }),
-    'orgs/o2.json': j({ schema: 'crm.org/1', id: 'o2' }),
-    'people/p1.json': j({ schema: 'crm.person/1', id: 'p1', name: 'Pat', org: 'o1' }),
-    'people/p2.json': j({ schema: 'crm.person/1', id: 'p2', org: 'o9' }),
-    'people/p3.json': j({ schema: 'crm.person/1', id: 'p3', name: 'No Company' }),
+    'manifest.json': j({ schema: 'crm.future/9' }),
+    'orgs/o1/org.json': j({ schema: 'crm.org/1', id: 'o1', name: 'Example Org', kind: 'partner' }),
+    'orgs/o2.json': j({ schema: 'crm.thing/1', id: 'o2', kind: 'friend' }),
+    'orgs/bad id.json': j({ schema: 'crm.org/1', id: 'bad id', name: 'Spaces' }),
+    'people/p1.json': j({ schema: 'crm.person/1', id: 'p1', name: 'Pat', org: 'o1', type: 'team' }),
+    'people/p2.json': j({ schema: 'crm.person/1', id: 'p2', org: 'o9', type: 'robot' }),
     'crm/actions/a1.json': j({ schema: 'crm.action/1', id: 'a1', org: 'o1', kind: 'email', direction: 'out', at: '2026-11-20T10:00:00.123Z', by: 'A', summary: 'fractional seconds are fine' }),
-    'crm/actions/a2.json': j({ schema: 'crm.action/1', id: 'a2', org: 'o1', kind: 'call', direction: 'out', at: 'last Tuesday', by: 'A', summary: 'bad at' }),
-    'crm/actions/a3.json': j({ schema: 'crm.action/1', id: 'a3', org: 'o1' }),
+    'crm/actions/a2.json': j({ schema: 'crm.action/1', id: 'a2', org: 'o1', kind: 'fax', direction: 'sideways', at: 'last Tuesday', by: '', summary: ' ' }),
   };
   const v = readVault(files);
   const w = crmWarnings(v);
-  for (const want of ['company o2: no name', 'person p2: no name', 'person p2: no such company o9', 'person p3: no company',
-    'action a2: at "last Tuesday" is not a date, so it is left out of follow-ups and the timeline',
-    'action a3: no kind', 'action a3: no direction', 'action a3: no by', 'action a3: no summary', 'action a3: no at, so it is left out of follow-ups and the timeline']) assert.ok(w.includes(want), `missing warning: ${want}\n${w.join('\n')}`);
-  assert.ok(!w.some((x) => /\ba1\b|person p1|company o1/.test(x)), 'complete records raise nothing');
-  assert.doesNotThrow(() => followUps(v, Date.UTC(2026, 11, 1)), 'a missing at no longer throws');
+  const want = [
+    'manifest: schema crm.future/9 is not one this version knows',
+    'company o2: schema is not crm.org/1', 'company o2: no name', 'company o2: kind is not prospect, customer, investor, partner, event, community, other',
+    'company bad id: id is not a plain id',
+    'person p2: no name', 'person p2: no such company o9; they show on no company page', 'person p2: type is not team, agent, synthetic',
+    'action a2: kind is not email, linkedin, call, meeting, message, note', 'action a2: direction is not out, in or none',
+    'action a2: at is not yyyy-mm-dd or an ISO time; it sorts as the oldest', 'action a2: no by', 'action a2: no summary',
+  ];
+  for (const x of want) assert.ok(w.includes(x), `missing warning: ${x}\n${w.join('\n')}`);
+  assert.ok(!w.some((x) => /\ba1\b|person p1|company o1\b/.test(x)), 'complete records raise nothing');
+  assert.equal(w.length, want.length, w.join('\n'));
+  assert.equal(timeline(v, 'o1').at(-1).id, 'a2', 'a bad at sorts as the oldest, and still shows');
   assert.equal(followUps(v, Date.UTC(2026, 11, 1)).filter((f) => f.action === 'a1').length, 1, 'fractional seconds still count in follow-ups');
   assert.equal(isoSeconds('2026-12-01T13:00:00.456Z'), '2026-12-01T13:00:00Z');
-  const [f] = actionFile(v, { id: 'a4', org: 'o1', kind: 'note', direction: 'none', at: '2026-12-01', by: 'A', summary: 'written', logged_at: '2026-12-01T13:00:01.999Z' });
+  const [f] = actionFile(v, { id: 'a4', org: 'o1', kind: 'note', direction: 'none', at: '2026-12-01T13:00:00.456Z', by: 'A', summary: 'written', logged_at: '2026-12-01T13:00:01.999Z' });
+  assert.equal(f.record.at, '2026-12-01T13:00:00Z', 'written in whole seconds');
   assert.equal(f.record.logged_at, '2026-12-01T13:00:01Z');
-  const [g] = actionFile(v, { id: 'a6', org: 'o1', kind: 'note', direction: 'none', at: '2026-12-01T13:00:00.456Z', by: 'A', summary: 'a full time', logged_at: '2026-12-01T13:00:02Z' });
-  assert.equal(g.record.at, '2026-12-01T13:00:00Z', 'a full time is written without fractional seconds');
-  assert.throws(() => actionFile(v, { id: 'a5', org: 'o1', kind: 'note', direction: 'none', at: '2026-12-01', by: 'A', summary: 's', logged_at: 'soon' }), /ISO time/);
+  assert.throws(() => actionFile(v, { id: 'a5', org: 'o1', kind: 'note', direction: 'none', at: '2026-12-01', by: 'A', summary: 's', logged_at: '2026-12-01T13:00:00+01:00' }), /ISO time/, 'offsets other than Z stay refused');
 });

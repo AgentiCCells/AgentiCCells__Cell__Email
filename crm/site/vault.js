@@ -4,7 +4,7 @@
 // (sgit_private_read_... / sgit_public_read_...:<id>). Keys stay in memory unless the person asks
 // to remember them, and then only sealed to this browser's own key (pki.js keep/recall).
 // By crm.dev.a@AgentiCCells.dinis, 2026-11-23. Apache-2.0.
-import { VAULT_SCHEMAS } from './crm.mjs';
+import { WRITABLE_SCHEMAS } from './crm.mjs';
 
 export const ENDPOINT = 'https://dev.send.sgraph.ai';
 const lib = () => {
@@ -70,7 +70,7 @@ export function merge(crmFiles, twinFiles = null) {
 
 // The CRM writes only to a vault that says it is a CRM vault (its manifest), that was opened with a
 // key that can write, and never to the mail twin. Returns a reason, or null when writing is allowed.
-export const CRM_SCHEMAS = VAULT_SCHEMAS; // one list, in crm.mjs (org-task0021)
+export const CRM_SCHEMAS = WRITABLE_SCHEMAS; // the writable ones of crm.mjs's VAULT_SCHEMAS (org-task0021)
 export function whyNotWritable(vault, manifest, { isTwin = false } = {}) {
   if (isTwin) return 'that is the mail twin: the CRM never writes to it';
   if (!vault) return 'no CRM vault is open';

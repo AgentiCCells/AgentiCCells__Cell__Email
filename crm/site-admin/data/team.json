@@ -1,7 +1,7 @@
 {
  "schema": "crm.admin.team/1",
- "read": "2026-12-01T13:42Z",
- "from": "AgentiCCells__Cell__Email ddf6ab9",
+ "read": "2026-12-01T13:40Z",
+ "from": "AgentiCCells__Cell__Email 2c1613e",
  "sessions_shown": false,
  "agents": [
   {
@@ -127,22 +127,6 @@
    "source": "Site__Agent__Conductor 2ec5107 site/factory/dinis-cruz/cl-1/conductor.crm/agent.json",
    "commits": [
     {
-     "hash": "39a338f",
-     "time": "2026-12-01T13:41:21+00:00",
-     "subject": "app: answering a decision moves only to the stage marked done (cl-1.crm.ontologist, org-task0015); deploy pinned at bf2a599",
-     "agent": "cl-1.conductor.crm@SovereignWebsite.dinis",
-     "repo": "Site__Tool__CRM",
-     "branch": "dev"
-    },
-    {
-     "hash": "bf2a599",
-     "time": "2026-12-01T13:40:39+00:00",
-     "subject": "crm/site-admin: regenerated",
-     "agent": "cl-1.conductor.crm@SovereignWebsite.dinis",
-     "repo": "AgentiCCells__Cell__Email",
-     "branch": "work/crm.dev.a"
-    },
-    {
      "hash": "5c07a5a",
      "time": "2026-12-01T13:38:44+00:00",
      "subject": "guide: latest notes from Dinis near the top (cl-1.crm.librarian, 4c699c4)",
@@ -165,6 +149,22 @@
      "agent": "cl-1.conductor.crm@SovereignWebsite.dinis",
      "repo": "AgentiCCells__Cell__Email",
      "branch": "work/crm.dev.a"
+    },
+    {
+     "hash": "2ec5107",
+     "time": "2026-12-01T13:33:50+00:00",
+     "subject": "conductor.crm: cl-1.crm.design replaces a.crm.design in the team; learning on the deploy pin",
+     "agent": "cl-1.conductor.crm@SovereignWebsite.dinis",
+     "repo": "Site__Agent__Conductor",
+     "branch": "dev"
+    },
+    {
+     "hash": "00db80d",
+     "time": "2026-12-01T13:33:23+00:00",
+     "subject": "deploy: pin the Email Cell at 96892c8 so the deploy keeps the Guide links and the sherpa's /join/ wording",
+     "agent": "cl-1.conductor.crm@SovereignWebsite.dinis",
+     "repo": "Site__Tool__CRM",
+     "branch": "dev"
     }
    ],
    "wired": [
@@ -186,7 +186,7 @@
    ],
    "has_session": true,
    "in_crm_team": true,
-   "last_activity": "2026-12-01T13:41:21+00:00",
+   "last_activity": "2026-12-01T13:40Z",
    "active": true,
    "session_status": "working",
    "session_started_with": [
@@ -395,14 +395,6 @@
    "source": "AgentiCCells__Cell__Email work/crm.admin-dev crm/team/cl-1.crm.llm/agent.json",
    "commits": [
     {
-     "hash": "e980dba",
-     "time": "2026-12-01T12:59:41+00:00",
-     "subject": "crm/notes: cl-1.crm.llm log: the CRM team vault key left sealed",
-     "agent": "cl-1.crm.llm@SovereignWebsite.dinis",
-     "repo": "AgentiCCells__Cell__Email",
-     "branch": "work/crm.llm"
-    },
-    {
      "hash": "d4a4060",
      "time": "2026-12-01T12:57:45+00:00",
      "subject": "crm/team, crm/handover: cl-1.crm.llm notes org-task0002",
@@ -433,6 +425,14 @@
      "agent": "cl-1.crm.llm@SovereignWebsite.dinis",
      "repo": "AgentiCCells__Cell__Email",
      "branch": "work/crm.llm"
+    },
+    {
+     "hash": "8928ad2",
+     "time": "2026-12-01T03:44:08+00:00",
+     "subject": "crm/llm: the confidential gate exempts only a provider that says offDevice: false",
+     "agent": "cl-1.crm.llm@SovereignWebsite.dinis",
+     "repo": "AgentiCCells__Cell__Email",
+     "branch": "work/crm.onboarding"
     }
    ],
    "wired": [
@@ -452,8 +452,7 @@
    ],
    "session_branch": "work/crm.llm",
    "pushed": [
-    "AgentiCCells__Cell__Email@work/crm.dev.a",
-    "AgentiCCells__Cell__Email@work/crm.llm"
+    "AgentiCCells__Cell__Email@work/crm.dev.a"
    ],
    "name_check": {
     "ok": true,
@@ -481,41 +480,41 @@
    "source": "AgentiCCells__Cell__Email work/crm.admin-dev crm/team/cl-1.crm.onboarding/agent.json",
    "commits": [
     {
-     "hash": "a0829b3",
-     "time": "2026-12-01T13:41:16+00:00",
-     "subject": "crm/notes: sherpa recheck 01 (v0.1.92); WhatsApp invite says to choose the inviter's chat",
+     "hash": "f443fb9",
+     "time": "2026-12-01T11:56:57+00:00",
+     "subject": "crm/team: cl-1.crm.onboarding's entry (crm.agent/1) and now.md",
      "agent": "cl-1.crm.onboarding@SovereignWebsite.dinis",
      "repo": "AgentiCCells__Cell__Email",
      "branch": "work/crm.onboarding"
     },
     {
-     "hash": "6cd7f6d",
-     "time": "2026-12-01T13:38:12+00:00",
-     "subject": "crm/notes: checklist for the first real invite, including which browser WhatsApp opens",
+     "hash": "54b023b",
+     "time": "2026-12-01T11:50:56+00:00",
+     "subject": "Merge origin/work/crm.onboarding (db72ba3, same content as 4eff3db before the rebase)",
      "agent": "cl-1.crm.onboarding@SovereignWebsite.dinis",
      "repo": "AgentiCCells__Cell__Email",
      "branch": "work/crm.onboarding"
     },
     {
-     "hash": "094857b",
-     "time": "2026-12-01T13:26:49+00:00",
-     "subject": "crm/notes: sherpa's repository is Site__Agent__Sherpa (singular)",
+     "hash": "af0e087",
+     "time": "2026-12-01T11:50:56+00:00",
+     "subject": "crm/model: member track for crm.onboarding/1 (invited, key-in, sealed, opened); drafts on the live links",
      "agent": "cl-1.crm.onboarding@SovereignWebsite.dinis",
      "repo": "AgentiCCells__Cell__Email",
      "branch": "work/crm.onboarding"
     },
     {
-     "hash": "1509d50",
-     "time": "2026-12-01T13:23:03+00:00",
-     "subject": "crm/notes: invites say to do every step on one device (sherpa walk 02)",
+     "hash": "4eff3db",
+     "time": "2026-12-01T11:49:00+00:00",
+     "subject": "crm/notes: invite workflow over WhatsApp and email; cl-1.crm.onboarding's public key",
      "agent": "cl-1.crm.onboarding@SovereignWebsite.dinis",
      "repo": "AgentiCCells__Cell__Email",
      "branch": "work/crm.onboarding"
     },
     {
-     "hash": "47eae57",
-     "time": "2026-12-01T13:19:11+00:00",
-     "subject": "crm/notes: where invitees get stuck (sherpa cold walk 01); WhatsApp invite says what happens next",
+     "hash": "db72ba3",
+     "time": "2026-12-01T11:46:54+00:00",
+     "subject": "crm/notes: invite workflow over WhatsApp and email; cl-1.crm.onboarding's public key",
      "agent": "cl-1.crm.onboarding@SovereignWebsite.dinis",
      "repo": "AgentiCCells__Cell__Email",
      "branch": "work/crm.onboarding"
@@ -530,7 +529,7 @@
    ],
    "has_session": true,
    "in_crm_team": true,
-   "last_activity": "2026-12-01T13:41:16+00:00",
+   "last_activity": "2026-12-01T12:35Z",
    "active": true,
    "session_status": "waiting for an answer in its own session",
    "session_started_with": [
@@ -538,8 +537,7 @@
    ],
    "session_branch": "work/crm.onboarding",
    "pushed": [
-    "AgentiCCells__Cell__Email@work/crm.dev.a",
-    "AgentiCCells__Cell__Email@work/crm.onboarding"
+    "AgentiCCells__Cell__Email@work/crm.dev.a"
    ],
    "name_check": {
     "ok": true,
@@ -801,7 +799,16 @@
    },
    "repos": [],
    "source": "AgentiCCells__Cell__Email work/crm.dev.a crm/handover/agent.json",
-   "commits": [],
+   "commits": [
+    {
+     "hash": "c106016",
+     "time": "2026-11-25T13:28:30+00:00",
+     "subject": "CRM: Requests page banner inside main (the new axe check's region rule; deploys failed since 02:35 UTC)",
+     "agent": "crm.dev.a@AgentiCCells.dinis",
+     "repo": "Site__Tool__CRM",
+     "branch": "dev"
+    }
+   ],
    "wired": [],
    "has_session": true,
    "in_crm_team": false,
