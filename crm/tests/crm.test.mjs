@@ -479,3 +479,31 @@ test('timeline marks a simulated action, so the company page can badge it (c.crm
   const t = timeline(readVault({ ...withCrm(twin()), [s.path]: s.text, [a.path]: a.text }), org);
   assert.equal(t.find((e) => e.id === 'a-sim').simulated, true);
 });
+
+test('dashboard: what needs me, tiles that match the board filters, recent events, stale leads (Dinis Cruz, 1 Dec 2026)', async () => {
+  const { dashboard, filterBoard, newVaultFiles, companyFiles, personFile, STAGES } = await import('../model/crm.mjs');
+  const at = '2026-11-01T10:00:00Z', now = Date.parse('2026-12-01T12:00:00Z');
+  const files = {}, put = (fs) => { for (const f of fs) files[f.path] = f.text; };
+  put(newVaultFiles({ owner: 'Owner A', at, name: 'Test' }));
+  files['crm/stages.json'] = JSON.stringify({ schema: 'crm.stages/1', stages: STAGES.map((s) => (s.id === 'proposal' ? { ...s, name: 'Waiting on Owner A' } : s)) });
+  let v = readVault(files);
+  put(companyFiles(v, { id: 'org-00000001', name: 'Late Ltd', owner: 'Owner A', at, stage: 'talking' })); v = readVault(files);
+  put(companyFiles(v, { id: 'org-00000002', name: 'Waits Ltd', owner: 'Owner A', at, stage: 'proposal' })); v = readVault(files);
+  put(companyFiles(v, { id: 'org-00000003', name: 'Other Ltd', owner: 'Owner B', at, stage: 'new' })); v = readVault(files);
+  put(companyFiles(v, { id: 'org-00000004', name: 'Done Ltd', owner: 'Owner A', at, stage: 'won' })); v = readVault(files);
+  put(personFile(v, { id: 'person-01', name: 'Agent One', email: 'one@twin.example.org', org: 'org-00000001', type: 'agent', by: 'Owner A', at }));
+  const l1 = JSON.parse(files['crm/leads/org-00000001.json']); l1.next_step_due = '2026-11-20'; files['crm/leads/org-00000001.json'] = JSON.stringify(l1);
+  v = readVault(files);
+  const d = dashboard(v, now, { me: 'Owner A' });
+  assert.deepEqual(d.needsYou.map((r) => [r.name, r.why[0]]), [['Late Ltd', 'overdue'], ['Waits Ltd', 'waiting']]);
+  assert.equal(d.stats.companies, 4); assert.equal(d.stats.open, 3); assert.equal(d.stats.overdue, 1); assert.equal(d.stats.mine, 3);
+  assert.equal(d.stats.types.agent, 1); assert.equal(d.stats.people, 1);
+  assert.deepEqual(d.stale.map((r) => r.name), ['Late Ltd', 'Other Ltd', 'Waits Ltd']);
+  assert.equal(d.recent.length, 8); assert.ok(d.recent.every((e, i, a) => !i || a[i - 1].t >= e.t));
+  const rows = (await import('../model/crm.mjs')).leadBoard(v, now);
+  assert.equal(filterBoard(rows, { due: 'overdue' }, now).length, d.stats.overdue);
+  assert.deepEqual(filterBoard(rows, { stage: 'proposal' }, now).map((r) => r.name), ['Waits Ltd']);
+  assert.deepEqual(filterBoard(rows, { owner: 'Owner B' }, now).map((r) => r.name), ['Other Ltd']);
+  assert.deepEqual(filterBoard(rows, { q: 'late' }, now).map((r) => r.name), ['Late Ltd']);
+  assert.equal(dashboard(v, now).needsYou.length, 0);
+});
