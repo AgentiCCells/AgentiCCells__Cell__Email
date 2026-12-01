@@ -582,3 +582,25 @@ test('sections: the menu from the manifest, with the old menu as the default; ab
   assert.deepEqual(checkCrm(bad), ['manifest: about is not text', 'manifest: section 1 has no id', "manifest: section people's title is not text"]);
   assert.deepEqual(checkCrm(readVault({ 'manifest.json': JSON.stringify({ schema: 'crm.vault/1', sections: 'people' }) })), ['manifest: sections is not a list']);
 });
+
+test('decisions: crm.decision/1 checked, answered with the exact files, the item moves to Done (Dinis Cruz, 1 Dec 2026)', async () => {
+  const { newVaultFiles, companyFiles, personFile, decisionFor, answerFiles, decisionGraph, checkCrm: check } = await import('../model/crm.mjs');
+  const at = '2026-12-01T03:00:00Z', files = {}, put = (fs) => { for (const f of fs) files[f.path] = f.text; };
+  put(newVaultFiles({ owner: 'Owner A', at, name: 'T' })); let v = readVault(files);
+  put(companyFiles(v, { id: 'org-dec00001', name: 'Decision: rotate the key', kind: 'other', owner: 'Owner A', at, stage: 'proposal' })); v = readVault(files);
+  put(personFile(v, { id: 'person-a1', name: 'agent.one', email: 'agent.one@twin.example.org', org: 'org-dec00001', type: 'agent', by: 'Owner A', at })); v = readVault(files);
+  const d = { schema: 'crm.decision/1', org: 'org-dec00001', question: 'Rotate the key?', options: [{ id: 'yes', label: 'Yes, rotate', then: 'a new lane' }, { id: 'no', label: 'No' }], recommendation: 'yes', why: 'exposure', context: ['a line'], blocks: ['person-a1'], due: '2026-12-02' };
+  files['crm/decisions/org-dec00001.json'] = JSON.stringify(d); v = readVault(files);
+  assert.deepEqual(check(v), []);
+  assert.equal(decisionFor(v, 'org-dec00001').question, 'Rotate the key?');
+  assert.deepEqual(decisionGraph(v, 'org-dec00001').blocks.map((b) => b.name), ['agent.one']);
+  const out = answerFiles(v, 'org-dec00001', { option: 'yes', note: 'go', by: 'Owner A', at });
+  assert.deepEqual(out.map((f) => f.path), ['crm/decisions/org-dec00001.json', 'crm/leads/org-dec00001.json']);
+  assert.deepEqual(out[0].record.answer, { option: 'yes', note: 'go', by: 'Owner A', at });
+  assert.equal(out[1].record.stage, 'won'); assert.match(out[1].record.next_step, /^Decided: Yes, rotate/);
+  for (const f of out) files[f.path] = f.text; v = readVault(files);
+  assert.deepEqual(check(v), []);
+  assert.throws(() => answerFiles(v, 'org-dec00001', { option: 'maybe', by: 'Owner A', at }), /unknown option/);
+  files['crm/decisions/org-dec00001.json'] = JSON.stringify({ ...d, recommendation: 'later', options: [{ id: 'yes', label: 'Y' }] });
+  assert.ok(check(readVault(files)).some((e) => /2 to 6 options/.test(e)));
+});
