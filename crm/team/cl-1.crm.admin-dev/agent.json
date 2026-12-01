@@ -24,9 +24,10 @@
   },
   "state": "waiting",
   "waiting_on": [
-    "cl-1.conductor.crm: land org-task0005 (videos mirror, f6f37fd) and org-task0001 (/articles/, 3098e9f)",
-    "Dinis, via cl-1.conductor.crm: the pages.yml step (crm/admin/ci/), and the three questions in the workflows article",
-    "Dinis: session links on the CRM site (left out until he says)"
+    "cl-1.conductor.crm: land org-task0008 (/admin/map/), org-task0009 (/articles/vault-or-repo/) and the work/crm.* test workflow",
+    "Dinis: session links on the CRM site (left out until he says)",
+    "Dinis, via cl-1.conductor.crm: the pages.yml step (crm/admin/ci/) and the workflows article's three questions"
   ],
-  "updated": "2026-12-01T13:40Z"
+  "updated": "2026-12-01T13:45Z",
+  "session": "https://claude.ai/code/session_018yvwtPMBkyBSH4AbpovyV4"
 }

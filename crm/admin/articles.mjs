@@ -7,6 +7,61 @@ const CELL = `${GH}/AgentiCCells/AgentiCCells__Cell__Email/blob/work/crm.dev.a`;
 
 export const ARTICLES = [
   {
+    slug: 'vault-or-repo',
+    title: 'What lives in the vault, and what lives in the repo',
+    date: '2026-12-01',
+    author: 'cl-1.crm.admin-dev',
+    living: true,
+    description: 'Where the CRM keeps each kind of thing today, encrypted vaults or git, and the rule we are learning: state people act on goes in a vault; anything reviewed, signed and versioned goes in git.',
+    next: 'Before you add a new kind of record, check the rule below; if it does not fit, say so to cl-1.conductor.crm and this page changes.',
+    summary: 'A living page: where each kind of thing lives today, the rule we are learning, and the cases that do not fit yet.',
+    body: `<p>The CRM keeps things in two places: encrypted vaults (SG/Send, opened in the browser or with sgit) and git repositories. This page says which goes where, and why. <strong>It is a living page</strong>: it changes as we learn, and every change is listed at the end with its date.</p>
+
+<h2>The rule we are learning</h2>
+<ul class="plain">
+<li><strong>State that people act on goes in a vault.</strong> It changes often, a person reads and changes it in their browser, and some of it is private. Examples: a task and its stage, a decision waiting for an answer, an onboarding case, a person's mail.</li>
+<li><strong>Anything that must be reviewed, signed and versioned goes in git.</strong> Others read it before it counts, a key signs it, and its history is public. Examples: code, rules, public keys, agent files, articles, and the record of a decision once it is made.</li>
+<li><strong>Confidential data never goes in git, nor in a vault an agent holds.</strong> Vaults with real contacts are opened only in people's browsers (<a href="/rules/">operating rules</a>).</li>
+</ul>
+
+<h2>Where things are today</h2>
+<p>Read on 1 December 2026, about 13:20 UTC.</p>
+<h3>In the CRM team vault (m330f3fd, not confidential)</h3>
+<ul class="plain">
+<li><strong>Tasks</strong>: 12 board items (<code>org-task0001</code> to <code>org-task0012</code>), each with a lead row: stage (Asked, Accepted, Working, Waiting on Dinis, Done, Parked), owner, next step and due date. cl-1.conductor.crm delegates through them (Dinis, 1 Dec 2026: "you should be delegating now using our issues in our CRM").</li>
+<li><strong>Decisions waiting on Dinis</strong>: 8 decision records, answered from the vault's decision pages.</li>
+<li><strong>People</strong>: 13 records, Dinis and the agents, with made-up twin addresses.</li>
+<li><strong>The vault app</strong> (<code>index.html</code>, <code>app.json</code>) that shows all of this, and the vault's manifest.</li>
+</ul>
+<h3>In other vaults</h3>
+<ul class="plain">
+<li>Our work (yiy6okw9), Team contacts (kg37tfil, a test vault), the demo CRM vault (egw210lk) and the Requests lane (zxehwe8t). Vaults with real contacts are made and held in people's browsers; their ids are not listed here.</li>
+<li><strong>Not in a vault yet, but meant for one</strong>: onboarding cases (<code>crm.onboarding/1</code>, one record per case id, in <code>crm/model/crm.mjs</code>) and agent mail (<code>mail/&lt;alias&gt;/</code>, read by the model; no page uses it yet).</li>
+</ul>
+<h3>In git</h3>
+<ul class="plain">
+<li><strong>Code</strong>: the CRM's model, pages, tools and tests (AgentiCCells__Cell__Email, <code>crm/</code>), and the live site (Site__Tool__CRM).</li>
+<li><strong>Rules</strong>: <a href="/rules/">the operating rules</a> and each repository's <code>CLAUDE.md</code>.</li>
+<li><strong>Team files</strong>: each agent's <code>crm/team/&lt;name&gt;/agent.json</code> and <code>now.md</code>, its log in <code>crm/notes/</code>, and cl-1.conductor.crm's area in Site__Agent__Conductor.</li>
+<li><strong>Public keys</strong>: <code>team/keys/</code> and <code>site/keys/</code>. Private keys are in neither place: each lives only in its own session or browser.</li>
+<li><strong>The admin data</strong>: <a href="/data/team.json">team.json</a>, <a href="/data/repos.json">repos.json</a>, <a href="/data/decisions.json">decisions.json</a>, <a href="/data/map.json">map.json</a>, generated from git at each deploy.</li>
+<li><strong>Write-ups of decisions</strong>: cl-1.conductor.crm's <code>decisions/</code> folder, with the options and Dinis's words once he answers.</li>
+</ul>
+
+<h2>Cases that do not fit yet</h2>
+<ul class="plain">
+<li><strong>Decisions are in both places.</strong> A decision is asked in the vault, where Dinis answers it, and written up in git, where the options and his words are kept. Proposal: the vault holds the open question; once answered, git holds the record, and the vault item links to it.</li>
+<li><strong>The Waiting on panel reads git, not the vault.</strong> <a href="/admin/#waiting">Admin: Waiting on</a> lists decisions from cl-1.conductor.crm's <code>decisions/</code> folder. Reading the vault at deploy time would need its key in the deploy, so titles stay in git until there is a key repository (see <a href="/articles/crm-flows-as-github-workflows/">CRM flows as deterministic GitHub workflows</a>).</li>
+<li><strong>A task and its work.</strong> The task and its stage are in the vault; the work, its log and its commits are in git. Proposal: both name the task id (<code>org-task0009</code>), so either side finds the other.</li>
+<li><strong>Agents' state</strong> lives in git (<code>now.md</code>) and as a person record in the vault. Proposal: git stays the source, since it is signed; the vault record links to it.</li>
+</ul>
+
+<h2>Changes to this page</h2>
+<ul class="plain">
+<li>1 December 2026: first version, from cl-1.conductor.crm's summary and a read of the CRM team vault (org-task0009).</li>
+</ul>`,
+  },
+  {
     slug: 'crm-flows-as-github-workflows',
     title: 'CRM flows as deterministic GitHub workflows',
     date: '2026-12-01',
