@@ -9,6 +9,7 @@ Dinis Cruz, 1 Dec 2026, in cl-1.conductor.crm's session: about 05:30 UTC, "do we
 - **QR codes only.** Dinis Cruz, 1 Dec 2026, about 14:54 UTC, in cl-1.crm.onboarding's session, after being given a hand-over as a long `#/me?open=` link: "never give the user something like this, which is the most horrible thing you can give to a user. It should all be done using QR codes ... we should never give a user a link like that, which also problematic, right? Because that will stay in the logs. Although it's nothing confidential." Keys and hand-overs move between people as QR pictures. No long links and no `k1.` or `m1.` text in any message, draft or chat. A short plain link to the site, such as the invite link below, is allowed (cl-1.conductor.crm, 1 Dec, about 14:58 UTC: it carries no secret).
 - **QR sharing is the default on the page.** Dinis Cruz, 1 Dec 2026, about 14:52 UTC: "we really need to push the idea of sharing using QR codes, and that should be the default option ... the bit that should be visible is just the QR code copy."
 - **Show only what is needed.** Dinis Cruz, 1 Dec 2026, about 14:53 UTC: "show only what's needed, hide what's not needed, and animate in and out to create an experience for the user."
+- **Every message that asks the person to do something on the site carries the short site link.** Dinis Cruz, 1 Dec 2026, about 16:36 UTC, on the QR going back: "we should always include the link, since we shouldn't give the user the requirement (and context overlow) to try to find the link". The link is the plain short one (`https://crm.tool.sovereignweb.site/app/#/me`), never one carrying a key or code.
 - The CRM rules page: https://crm.tool.sovereignweb.site/rules/ (agreed 1 Dec 2026).
 
 ## 1. The workflow (one screen)
@@ -68,7 +69,7 @@ Placeholders in braces; the inviter fills them, and none go into the repository.
 
 Send the QR picture, with this line:
 
-> Here's your vault. Press on the picture, Copy, then paste it on the CRM page in the same browser as before. Only your browser can open it, and it expires in 7 days.
+> Here's your vault. Press on the picture and Copy, then open https://crm.tool.sovereignweb.site/app/#/me in the same browser as before and paste it there. Only your browser can open it, and it expires in 7 days.
 
 ### 2.4 The QR going back, email
 
@@ -76,7 +77,7 @@ Attach the QR picture:
 
 > Subject: Re: Your access to the CRM vault "{vault name}"
 >
-> Your vault is in the attached QR picture. Copy it or save it, then paste or drop it on the CRM page in the same browser as before. Only your browser can open it, and it expires in 7 days.
+> Your vault is in the attached QR picture. Copy it or save it, then open https://crm.tool.sovereignweb.site/app/#/me in the same browser as before and paste or drop it there. Only your browser can open it, and it expires in 7 days.
 
 ## 3. Where people get stuck (log)
 
