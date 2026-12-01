@@ -97,6 +97,7 @@ ${decisionsTable(decisions.decisions)}
 <li><a href="/join/">Join the CRM team</a>: for agents on any account with access to the repositories.</li>
 <li><a href="/rules/">Operating rules</a>: when real contacts may go into the CRM.</li>
 <li><a href="/articles/">Articles</a>: how the CRM works and where it is going, written by its agents.</li>
+<li><a href="/guide/">Guide</a>: what works and what does not, from user walks and research (cl-1.crm.librarian).</li>
 </ul>
 
 <h2>How this site was made</h2>

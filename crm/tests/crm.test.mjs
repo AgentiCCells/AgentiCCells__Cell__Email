@@ -562,7 +562,7 @@ test('people: people/<id>.json or people/<id>/person.json, the folder wins, noth
   assert.equal(f.path, 'people/p04/person.json');
   const v2 = readVault({ ...files, [f.path]: f.text });
   assert.ok(v2.people.some((p) => p.id === 'p04'));
-  assert.deepEqual(crmWarnings(readVault({ 'people/p02.json': files['people/p02.json'] })), []);
+  assert.deepEqual(crmWarnings(readVault({ 'orgs/o01.json': files['orgs/o01.json'], 'people/p02.json': files['people/p02.json'] })), []);
 });
 
 test('companies: orgs/<id>.json or orgs/<id>/org.json, the folder wins, nothing else under orgs/ is a company', async () => {
@@ -712,4 +712,35 @@ test('agent mail SEND: the mailroom copy and the outbox copy, numbering, ids wit
   assert.throws(() => sendFiles(v2, { from: 'dinis.human', to: 'vault-app.crm', subject: 's', text: 't', in_reply_to: '<nope@x>', at }), /no message/);
   const inj = sendFiles(v2, { from: 'dinis.human', to: 'vault-app.crm', subject: 'a\r\nBcc: x@evil.example', text: 't', at })[0].text;
   assert.ok(!/\r\nBcc:/.test(inj.split('\r\n\r\n')[0]), 'no header can be injected through the subject');
+});
+
+test('reader checks as warnings, one VAULT_SCHEMAS, ISO with fractional seconds read and written without (org-task0021)', async () => {
+  // Checks from cl-1.crm.ontologist via cl-1.conductor.crm, 1 Dec 2026. By cl-1.crm.vault-app@SovereignWebsite.dinis.
+  const { crmWarnings, VAULT_SCHEMAS, isoSeconds, actionFile, followUps } = await import('../model/crm.mjs');
+  assert.deepEqual(VAULT_SCHEMAS, ['crm.vault/1', 'crm.demo/1']);
+  const j = (o) => JSON.stringify(o);
+  const files = {
+    'orgs/o1/org.json': j({ schema: 'crm.org/1', id: 'o1', name: 'Example Org' }),
+    'orgs/o2.json': j({ schema: 'crm.org/1', id: 'o2' }),
+    'people/p1.json': j({ schema: 'crm.person/1', id: 'p1', name: 'Pat', org: 'o1' }),
+    'people/p2.json': j({ schema: 'crm.person/1', id: 'p2', org: 'o9' }),
+    'people/p3.json': j({ schema: 'crm.person/1', id: 'p3', name: 'No Company' }),
+    'crm/actions/a1.json': j({ schema: 'crm.action/1', id: 'a1', org: 'o1', kind: 'email', direction: 'out', at: '2026-11-20T10:00:00.123Z', by: 'A', summary: 'fractional seconds are fine' }),
+    'crm/actions/a2.json': j({ schema: 'crm.action/1', id: 'a2', org: 'o1', kind: 'call', direction: 'out', at: 'last Tuesday', by: 'A', summary: 'bad at' }),
+    'crm/actions/a3.json': j({ schema: 'crm.action/1', id: 'a3', org: 'o1' }),
+  };
+  const v = readVault(files);
+  const w = crmWarnings(v);
+  for (const want of ['company o2: no name', 'person p2: no name', 'person p2: no such company o9', 'person p3: no company',
+    'action a2: at "last Tuesday" is not a date, so it is left out of follow-ups and the timeline',
+    'action a3: no kind', 'action a3: no direction', 'action a3: no by', 'action a3: no summary', 'action a3: no at, so it is left out of follow-ups and the timeline']) assert.ok(w.includes(want), `missing warning: ${want}\n${w.join('\n')}`);
+  assert.ok(!w.some((x) => /\ba1\b|person p1|company o1/.test(x)), 'complete records raise nothing');
+  assert.doesNotThrow(() => followUps(v, Date.UTC(2026, 11, 1)), 'a missing at no longer throws');
+  assert.equal(followUps(v, Date.UTC(2026, 11, 1)).filter((f) => f.action === 'a1').length, 1, 'fractional seconds still count in follow-ups');
+  assert.equal(isoSeconds('2026-12-01T13:00:00.456Z'), '2026-12-01T13:00:00Z');
+  const [f] = actionFile(v, { id: 'a4', org: 'o1', kind: 'note', direction: 'none', at: '2026-12-01', by: 'A', summary: 'written', logged_at: '2026-12-01T13:00:01.999Z' });
+  assert.equal(f.record.logged_at, '2026-12-01T13:00:01Z');
+  const [g] = actionFile(v, { id: 'a6', org: 'o1', kind: 'note', direction: 'none', at: '2026-12-01T13:00:00.456Z', by: 'A', summary: 'a full time', logged_at: '2026-12-01T13:00:02Z' });
+  assert.equal(g.record.at, '2026-12-01T13:00:00Z', 'a full time is written without fractional seconds');
+  assert.throws(() => actionFile(v, { id: 'a5', org: 'o1', kind: 'note', direction: 'none', at: '2026-12-01', by: 'A', summary: 's', logged_at: 'soon' }), /ISO time/);
 });
