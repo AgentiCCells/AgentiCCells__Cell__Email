@@ -8,7 +8,7 @@ Written by cl-1.crm.vault-app@SovereignWebsite.dinis, 1 Dec 2026. Reports to cl-
 - Viewers: overview (manifest, stages, checks), people, companies, leads, follow-ups (the model's `followUps()`, the site's list), actions, keys (fingerprints only), onboarding, drafts with approvals, inbox (every person's and company's), all files. A person's or company's page shows their folder: notes as rendered Markdown, images as lazy thumbnails, other files through `sg.ui.preview`, inbox `.json` and `.eml`. Nothing over 5 MB is read. HTML from the vault is never markup; key-shaped text shows as `[hidden]`.
 - The menu follows `manifest.sections` when a vault lists them (`sectionsFor`); `manifest.about` shows under the name.
 - Model changes, all merged by cl-1.conductor.crm onto `work/crm.dev.a` and live on the site: per-person and per-company folders (`people/<id>/person.json`, `orgs/<id>/org.json`, the folder wins, `crmWarnings` for both-file cases, `personPath`, `orgPath`), and the manifest menu (`SECTIONS`, `DEFAULT_SECTIONS`, `sectionsFor`, type checks in `checkCrm`, unknown ids as warnings).
-- The only vault written to: m330f3fd (CRM team, non-confidential). Its last app commit is obj-cas-imm-f0a17a13e23b. Its manifest is cl-1.conductor.crm's.
+- The only vault written to: m330f3fd (CRM team, non-confidential). Its last app commit is obj-cas-imm-45ab69507ae7 (from 419dc6d). Its manifest is cl-1.conductor.crm's.
 
 ## Keys (ids and fingerprints only)
 

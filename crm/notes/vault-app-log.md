@@ -25,3 +25,4 @@
 - 2026-12-01 (clock): wrote crm/handover/vault-app.md: state, keys by id and fingerprint only, how to carry on, what is open.
 - 2026-12-01 02:40 UTC (msg): cl-1.conductor.crm merged fbdd513; yes to a real follow-ups view on the model's followUps(), Actions kept as its own viewer under More; then stand by for EmailFS inboxes once Dinis decides which keys an agent inbox accepts.
 - 2026-12-01 (clock): Follow-ups viewer: CRM.followUps(V, NOW) with the site's clock (a made-up vault's generated_at, else now); follow-ups maps to it, Actions stays separate. The page now also reads mail/raw and mail/clean messages when a vault holds them (follow-ups need them), and the demo keeps its mail (page 254 KB). Test: the app's demo shows the model's count (3). Hand-over updated.
+- 2026-12-01 (clock): Follow-ups in m330f3fd as vault commit obj-cas-imm-45ab69507ae7; rechecked in the real host. Standing by.
