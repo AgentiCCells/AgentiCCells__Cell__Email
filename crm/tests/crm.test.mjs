@@ -612,7 +612,7 @@ test('sections: the menu from the manifest, with the old menu as the default; ab
   assert.deepEqual(checkCrm(readVault({ 'manifest.json': JSON.stringify({ schema: 'crm.vault/1', sections: 'people' }) })), ['manifest: sections is not a list']);
 });
 
-test('decisions: crm.decision/1 checked, answered with the exact files, the item moves to Done (Dinis Cruz, 1 Dec 2026)', async () => {
+test('decisions: crm.decision/1 checked, answered with the exact files, the item moves to the stage marked done (Dinis Cruz, 1 Dec 2026)', async () => {
   const { newVaultFiles, companyFiles, personFile, decisionFor, answerFiles, decisionGraph, checkCrm: check } = await import('../model/crm.mjs');
   const at = '2026-12-01T03:00:00Z', files = {}, put = (fs) => { for (const f of fs) files[f.path] = f.text; };
   put(newVaultFiles({ owner: 'Owner A', at, name: 'T' })); let v = readVault(files);
@@ -623,6 +623,12 @@ test('decisions: crm.decision/1 checked, answered with the exact files, the item
   assert.deepEqual(check(v), []);
   assert.equal(decisionFor(v, 'org-dec00001').question, 'Rotate the key?');
   assert.deepEqual(decisionGraph(v, 'org-dec00001').blocks.map((b) => b.name), ['agent.one']);
+  // With no stage marked done, the answer is recorded and the lead stays (a decision is not a deal won: cl-1.crm.ontologist).
+  const kept = answerFiles(v, 'org-dec00001', { option: 'yes', by: 'Owner A', at });
+  assert.deepEqual(kept.map((f) => f.path), ['crm/decisions/org-dec00001.json']);
+  // A vault whose Done stage is marked moves the item there, as Dinis asked.
+  const st = JSON.parse(files['crm/stages.json']);
+  files['crm/stages.json'] = JSON.stringify({ ...st, stages: st.stages.map((x) => (x.id === 'won' ? { ...x, name: 'Done', done: true } : x)) }); v = readVault(files);
   const out = answerFiles(v, 'org-dec00001', { option: 'yes', note: 'go', by: 'Owner A', at });
   assert.deepEqual(out.map((f) => f.path), ['crm/decisions/org-dec00001.json', 'crm/leads/org-dec00001.json']);
   assert.deepEqual(out[0].record.answer, { option: 'yes', note: 'go', by: 'Owner A', at });
