@@ -1,0 +1,321 @@
+From 972994b04a7f1593786f7d01e1d6130f63ff321c Mon Sep 17 00:00:00 2001
+From: "cl-1.crm.admin-dev" <cl-1.crm.admin-dev@sovereignwebsite.dinis>
+Date: Tue, 1 Dec 2026 14:35:19 +0000
+Subject: [PATCH 1/2] crm/site: The Board (cl-1.crm.design), Move confirmed in
+ a sentence, three axe fixes
+
+The Board, from Site__Agent__Design c58a9af (site/designs/crm-tool/adopt/the-board/):
+a column per stage with a card per company and a one-line answer (open deals,
+how many look stuck). Pasted with the README's three edits: the block after the
+THEMES block, the old board() renamed boardTable(), wireBoard() first in
+wireActions(). Opens with ?design=board, kept per browser; "Show as a table"
+goes back to The Day.
+
+Move asks in a sentence (from, to, owner, next step) with the lead file folded,
+as decisions do.
+
+axe, three findings the live page had:
+- #banner is a named region (region);
+- #theme has its own name, since its label is hidden on phones (select-name);
+- the table's "Question for you" badge keeps its colours: ".grid td a.badge"
+  set the text colour on the accent, contrast 1.7 to 1.96 (color-contrast).
+
+site/app/index.html carries the same two attribute changes as crm/site/index.html.
+
+Checks on dev b549c30 with this: unit 107/107, drift check, leak scan OK; browser
+board (new), hot, actions, outbox, ask, decision, foryou-index, drafts,
+coldwalk and invite pass; axe clean on #/board (columns and table, light and
+dark, 1440 and 390 px) and #/today; tools/check.sh passed with the built
+app.js and style.css in site/app/.
+
+Agent: cl-1.crm.admin-dev@SovereignWebsite.dinis
+Claude-Session: https://claude.ai/code/session_018yvwtPMBkyBSH4AbpovyV4
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ crm/notes/admin-dev-log.md  |  1 +
+ crm/site/app.js             | 86 ++++++++++++++++++++++++++++++++++++-
+ crm/site/index.html         |  4 +-
+ crm/site/style.css          | 44 +++++++++++++++++++
+ crm/tests/browser-board.cjs | 53 +++++++++++++++++++++++
+ site/app/index.html         |  4 +-
+ 6 files changed, 187 insertions(+), 5 deletions(-)
+ create mode 100644 crm/tests/browser-board.cjs
+
+diff --git a/crm/notes/admin-dev-log.md b/crm/notes/admin-dev-log.md
+index 5c8964d..47be9e5 100644
+--- a/crm/notes/admin-dev-log.md
++++ b/crm/notes/admin-dev-log.md
+@@ -33,3 +33,4 @@
+ - 2026-12-01 14:25 UTC (date -u): after the move, the team page and the design articles (Email Cell 6041778, 86c9a0b) rebased onto Site__Tool__CRM dev e47c227 by a three-way merge with the conductor's move edits (pages.mjs, map.mjs, build-admin.mjs kept both). cl-1.conductor.crm's strategy article "The CRM at the heart of everything we do" (Site__Agent__Conductor c833d4b) is now in /articles/, first, rendered from its Markdown as written (crm/admin/articles/; a small Markdown reader in articles.mjs). The workflows article has a dated update: the source moved, and the admin build and CRM tests now run as workflows here. Sent as format-patch files, since I cannot push to Site__Tool__CRM.
+ - 2026-12-01 14:28 UTC (date -u): build-admin says where a clone stands against origin dev: behind (pull), ahead (commits not pushed show on the page as if live; cl-1.conductor.crm said yes to this warning) or diverged; on the console and in the repository row's source line. cloneState, with a test on a scratch repository.
+ - 2026-12-01 14:28 UTC (date -u): correction. My Email Cell log gave times of 15:40 to 17:10 UTC "(clock)" for the team page, the design articles, org-task0038 and org-task0032; they were wrong. The commit times are 13:57 (6041778), 14:00 (86c9a0b), 14:06 (bdfbe4d) and 14:13 UTC (a2bc6f5). Root cause: I wrote times without reading the clock. From now on each time names where it came from.
++- 2026-12-01 14:35 UTC (date -u): The Board, cl-1.crm.design's first design after The Day (Site__Agent__Design c58a9af, adopt/the-board/), into crm/site/app.js and style.css with the README's three edits (block after the THEMES block, board() renamed boardTable(), wireBoard() first in wireActions()). Move now asks in a sentence (from, to, owner, next step) with the file folded, through ask()'s summary. Three axe findings fixed that the live page had: the banner is a named region, the theme select has a name when its label is hidden on phones, and the table's "Question for you" badge keeps its colours (".grid td a.badge" had set the text colour on the accent, contrast 1.7 to 1.96). axe clean on #/board (columns and table, light and dark, 1440 and 390 px) and #/today. New browser-board.cjs. designChooser() is in, with no place on the You page yet (the design's README leaves that open); today The Board opens with ?design=board and "Show as a table" goes back.
+diff --git a/crm/site/app.js b/crm/site/app.js
+index cd7f9b4..7273f85 100644
+--- a/crm/site/app.js
++++ b/crm/site/app.js
+@@ -194,7 +194,7 @@ const boardQuery = () => Object.fromEntries([...new URLSearchParams(location.has
+ const boardHref = (f) => { const q = new URLSearchParams(Object.entries(f).filter(([, v]) => v)).toString(); return '#/board' + (q ? '?' + q : ''); };
+ const FILTER_LABEL = { stage: 'Stage', owner: 'Owner', kind: 'Kind', draft: 'Draft', due: 'Due', waiting: 'Waiting on a reply', q: 'Search' };
+ function filterValue(k, v) { return k === 'stage' ? stageName(v) : k === 'owner' && v === '-' ? 'no owner' : k === 'due' ? (v === 'overdue' ? 'overdue' : 'this week') : k === 'waiting' ? 'yes' : k === 'draft' ? { draft: 'draft waiting', sent: 'sent', none: 'no draft' }[v] || v : v; }
+-function board() {
++function boardTable() {
+   const rows = leadBoard(V, NOW), f = boardQuery(), shown = filterBoard(rows, f, NOW);
+   const link = (patch, text, cls = '') => `<a class="${cls}" href="${esc(boardHref({ ...f, ...patch }))}">${text}</a>`;
+   const counts = V.stages.map((s) => ({ ...s, n: rows.filter((r) => r.stage === s.id).length })), overdue = rows.filter((r) => r.overdue).length;
+@@ -711,6 +711,7 @@ const NOT_A_CODE = 'That is not a vault code. Paste the whole message you got ba
+ 
+ function wireActions() {
+   document.querySelectorAll('.send-key a').forEach((a) => a.addEventListener('click', () => { try { localStorage.setItem(SENT_KEY, '1'); } catch {} setTimeout(route, 300); }));
++  wireBoard();
+   $('#login')?.addEventListener('submit', async (ev) => { ev.preventDefault(); const n = $('#li-name').value.trim(); if (!n) return; setMyName(n); showName(); $('#form-error').textContent = 'Making this browser\'s key (a few seconds)…'; try { await ME.logIn(n); await route(); } catch (e) { $('#form-error').textContent = 'Not logged in: ' + e.message; } });
+   const copied = (t) => { const el = $('#copy-status'); if (el) el.textContent = t; };
+   $('#copykey')?.addEventListener('click', async () => { $('#mykey').select(); try { await navigator.clipboard.writeText($('#mykey').value); copied('Key text copied: paste it into WhatsApp.'); } catch { copied('Select the text and copy it.'); } });
+@@ -911,6 +912,89 @@ function applyTheme(t) {
+   const sel = $('#theme'); if (sel) sel.value = t;
+ }
+ 
++// ===== The Board: the first design after The Day (cl-1.crm.design, 1 Dec 2026; spec: designs-and-themes.html) =====
++// A design changes layouts; a theme only colours (Dinis Cruz, 1 Dec 2026: "a design is very different from a theme").
++// data-design sits beside data-theme on <html>; kept per browser (crm.design) and overridable with ?design=board.
++// Adopted from Site__Agent__Design c58a9af (site/designs/crm-tool/adopt/the-board/) by cl-1.crm.admin-dev, with the
++// Move confirm as a sentence; the table is boardTable(), and wireActions() calls wireBoard() first. Uses only app.js's own helpers: V, NOW, esc, day, stageName, draftBadge, openDecisions,
++// boardQuery, boardHref, filterBoard, leadBoard, leadEditFile, ask, canEdit, me, nowIso, addCompanyForm.
++const DESIGN_KEY = 'crm.design';
++const DESIGNS = [
++  { id: 'day', name: 'The Day', north: 'What needs me today?', home: '#/today' },
++  { id: 'board', name: 'The Board', north: 'Where is each deal, and what is stuck?', home: '#/board' },
++];
++function savedDesign() {
++  const q = new URLSearchParams(location.search).get('design');
++  if (DESIGNS.some((d) => d.id === q)) return q;
++  try { const t = localStorage.getItem(DESIGN_KEY); return DESIGNS.some((d) => d.id === t) ? t : 'day'; } catch { return 'day'; }
++}
++function applyDesign(id) { document.documentElement.dataset.design = id; }
++const design = () => document.documentElement.dataset.design || 'day';
++applyDesign(savedDesign());
++function setDesign(id) { try { localStorage.setItem(DESIGN_KEY, id); } catch {} applyDesign(id); route(); }
++
++// The design chooser, for the You page ("How it looks"): one card per design, each with its north.
++function designChooser() {
++  return `<section class="how-it-looks" aria-labelledby="h-design"><h2 id="h-design">How it looks</h2>
++  <fieldset class="designs"><legend>Design: what comes first</legend>${DESIGNS.map((d) => `<label class="design-card${design() === d.id ? ' on' : ''}"><input type="radio" name="design" value="${esc(d.id)}"${design() === d.id ? ' checked' : ''}> <b>${esc(d.name)}</b><span>${esc(d.north)}</span></label>`).join('')}</fieldset></section>`;
++}
++
++// Days since the last contact, in words a person reads at a glance.
++const quietDays = (r) => (r.last_contact ? Math.floor((NOW - Date.parse(r.last_contact.date)) / 864e5) : null);
++const ageClass = (d) => (d == null ? 'age-none' : d <= 7 ? 'age-fresh' : d <= 14 ? 'age-cooling' : 'age-cold');
++
++function board() { return design() === 'board' ? boardColumns() : boardTable(); }
++
++function boardColumns() {
++  const rows = leadBoard(V, NOW), f = boardQuery(), { stage: _drop, ...rest } = f;
++  const shown = filterBoard(rows, rest, NOW), decisions = openDecisions();
++  const link = (patch, text, cls = '') => `<a class="${cls}" href="${esc(boardHref({ ...rest, ...patch }))}">${text}</a>`;
++  const owners = [...new Set(rows.map((r) => r.owner).filter(Boolean))].sort();
++  const isOpen = (r) => !['won', 'parked'].includes(r.stage);
++  const stuck = shown.filter((r) => isOpen(r) && (r.overdue || (quietDays(r) ?? 0) > 14)).length;
++  const open = shown.filter(isOpen).length;
++  const card = (r) => {
++    const q = decisions.find((x) => x.org === r.org), d = quietDays(r);
++    const move = canEdit() ? `<label class="move"><span class="vh">Move ${esc(r.name)} to</span><select data-move="${esc(r.org)}" aria-label="Move ${esc(r.name)} to another stage">${V.stages.map((s) => `<option value="${esc(s.id)}"${s.id === r.stage ? ' selected' : ''}>${s.id === r.stage ? 'Move…' : esc(s.name)}</option>`).join('')}</select></label>` : '';
++    return `<li class="bcard ${ageClass(d)}${r.overdue ? ' is-overdue' : ''}" data-org="${esc(r.org)}">
++      <a class="bname" href="#/company/${esc(r.org)}">${esc(r.name)}</a>
++      ${q ? `<a class="badge q-wait${q.overdue ? ' q-overdue' : ''}" href="#/company/${esc(r.org)}">${q.overdue ? 'Question for you, overdue' : 'Question for you'}</a>` : ''}
++      <p class="bnext">${r.next_step ? esc(r.next_step) : '<span class="muted">No next step</span>'}${r.next_step_due ? ` <span class="${r.overdue ? 'warn' : 'muted'}">${r.overdue ? '<b>Overdue</b> ' : 'due '}${esc(r.next_step_due)}</span>` : ''}</p>
++      <p class="bmeta"><span class="age" title="Last contact ${esc(day(r.last_contact?.date))}"><i aria-hidden="true"></i>${d == null ? 'No contact yet' : `${d} ${d === 1 ? 'day' : 'days'} since ${r.last_contact.direction === 'outbound' ? 'we wrote' : 'they wrote'}`}</span>${r.owner ? ` · ${esc(r.owner)}` : ' · <span class="warn">no owner</span>'}${r.draft.state === 'draft' ? ` · ${draftBadge(r.draft, r.org)}` : ''}</p>
++      ${move}</li>`;
++  };
++  return `<div class="board-head"><h1>Lead board</h1>
++  <p class="board-answer"><b>${open}</b> open ${open === 1 ? 'deal' : 'deals'}; <b>${stuck}</b> ${stuck === 1 ? 'looks' : 'look'} stuck (overdue, or quiet for more than two weeks).</p></div>
++  <div class="board-tools"><form class="board-search" id="board-search" role="search"><label for="bq" class="vh">Search the board</label><input id="bq" name="q" value="${esc(f.q || '')}" placeholder="Search company, owner, next step"> <button type="submit" class="quiet">Search</button></form>
++  <p class="filters">Owner: ${link({ owner: '' }, 'all', f.owner ? '' : 'on')} ${owners.map((o) => link({ owner: f.owner === o ? '' : o }, esc(o), o === f.owner ? 'on' : '')).join(' ')}${rows.some((r) => !r.owner) ? ' ' + link({ owner: f.owner === '-' ? '' : '-' }, 'no owner', f.owner === '-' ? 'on' : '') : ''}</p>
++  <a class="as-table" href="${esc(boardHref(f))}" data-design-switch="day">Show as a table</a></div>
++  ${addCompanyForm()}
++  <div class="columns">${V.stages.map((s) => {
++    const items = shown.filter((r) => r.stage === s.id), late = items.filter((r) => r.overdue).length;
++    return `<section class="col col-${esc(s.id)}${['won', 'parked'].includes(s.id) ? ' col-closed' : ''}" aria-labelledby="col-${esc(s.id)}">
++      <h2 id="col-${esc(s.id)}"><span>${esc(s.name)}</span> <b>${items.length}</b>${late ? ` <span class="late">${late} overdue</span>` : ''}</h2>
++      <ol class="bcards">${items.map(card).join('') || '<li class="empty muted">None</li>'}</ol></section>`;
++  }).join('')}</div>`;
++}
++
++// Moving a card: the same lead edit the company page makes, through the same confirm step (ask).
++function wireBoard() {
++  for (const sel of document.querySelectorAll('select[data-move]')) sel.addEventListener('change', (e) => {
++    const org = e.target.dataset.move, to = e.target.value, r = leadBoard(V, NOW).find((x) => x.org === org);
++    if (!r || to === r.stage) return;
++    const owner = r.owner || me();
++    // The confirm says the move as a sentence, with the file folded (as for decisions: raw JSON stops a reader).
++    const summary = `<p>You are moving <strong>${esc(r.name)}</strong> from ${esc(stageName(r.stage))} to <strong>${esc(stageName(to))}</strong>.</p>`
++      + (r.owner ? `<p>Its owner stays ${esc(r.owner)}.</p>` : `<p>It has no owner, so you become its owner (${esc(owner)}).</p>`)
++      + (r.next_step ? `<p>Its next step stays: ${esc(r.next_step)}${r.next_step_due ? `, due ${esc(r.next_step_due)}` : ''}.</p>` : '');
++    ask(`Move ${r.name} to ${stageName(to)}?`,
++      () => leadEditFile(V, org, { stage: to, owner, next_step: r.next_step || '', next_step_due: r.next_step_due || '', at: nowIso() }), summary);
++  });
++  for (const a of document.querySelectorAll('[data-design-switch]')) a.addEventListener('click', () => setDesign(a.dataset.designSwitch));
++  for (const i of document.querySelectorAll('.designs input[name=design]')) i.addEventListener('change', (e) => setDesign(e.target.value));
++}
++// ===== end The Board =====
++
+ 
+ // The menu follows the open vault (Dinis Cruz, 1 Dec 2026: "That level menu ... should be completely 100% controlled by
+ // the current vault that we're in"): manifest.sections, read by sectionsFor (the model, shared with the vault app).
+diff --git a/crm/site/index.html b/crm/site/index.html
+index ab8f0ed..960fc5c 100644
+--- a/crm/site/index.html
++++ b/crm/site/index.html
+@@ -28,7 +28,7 @@
+   </nav>
+   <button type="button" id="ask-toggle" class="quiet small" aria-controls="ask" aria-expanded="false">Ask</button>
+   <button type="button" id="me" class="quiet small">Set your name</button>
+-  <label class="theme-pick" for="theme"><span>Theme</span> <select id="theme">
++  <label class="theme-pick" for="theme"><span>Theme</span> <select id="theme" aria-label="Theme">
+     <option value="auto">Auto (Day or Night)</option>
+     <option value="day">Day</option>
+     <option value="board">Board</option>
+@@ -38,7 +38,7 @@
+   </select></label>
+   <button type="button" id="mode" class="mode">Vault: Demo ▾</button>
+ </header>
+-<div id="banner" class="banner" hidden></div>
++<div id="banner" class="banner" role="region" aria-label="Notice" hidden></div>
+ <section id="vaulthead" class="vaulthead" aria-label="The open vault" hidden></section>
+ <nav id="trail" class="trail" aria-label="Where you have been" hidden></nav>
+ <main id="main"><h1>Today</h1><p class="muted">Loading…</p></main>
+diff --git a/crm/site/style.css b/crm/site/style.css
+index 4b7577c..d2c383d 100644
+--- a/crm/site/style.css
++++ b/crm/site/style.css
+@@ -492,3 +492,47 @@ details.step3 > summary { cursor: pointer; font-weight: 600; min-height: 44px; d
+ .report::backdrop { background: rgb(0 0 0 / 0.4); }
+ .report textarea { width: 100%; box-sizing: border-box; }
+ #report-open { margin-right: 8px; }
++
++/* The Board (cl-1.crm.design, 1 Dec 2026): append to app/style.css. Scoped to [data-design=board]; reads the theme's
++   tokens only (--bg, --fg, --muted, --line, --accent, --warn, --chip), so every theme works with it. */
++[data-design=board] main { max-width: none; }
++[data-design=board] .board-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 24px; }
++[data-design=board] .board-head h1 { margin: 0; }
++.board-answer { margin: 0; font-size: 16px; }
++.board-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin: 12px 0; }
++.board-tools .filters { margin: 0; }
++.board-tools .as-table { margin-left: auto; font-size: 14px; }
++.columns { position: relative; max-width: 100%; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(230px, 1fr); gap: 12px; overflow-x: auto; padding-bottom: 8px; align-items: start; }
++.col { background: var(--chip); border-radius: 10px; padding: 8px; min-height: 120px; min-width: 0; box-sizing: border-box; }
++.col h2 { font-size: 14px; margin: 2px 4px 8px; display: flex; gap: 6px; align-items: baseline; text-transform: uppercase; letter-spacing: .04em; }
++.col h2 b { font-size: 15px; } .col h2 .late { margin-left: auto; color: var(--warn); text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 600; }
++.col-closed { background: transparent; border: 2px dashed var(--line); }
++.bcards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
++.bcard { position: relative; min-width: 0; box-sizing: border-box; overflow-wrap: anywhere; justify-items: start; background: var(--bg); border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: 8px; padding: 8px 10px; display: grid; gap: 4px; }
++.bcard .bname { font-weight: 650; text-decoration: none; } .bcard .bname:hover { text-decoration: underline; }
++.bcard p { margin: 0; font-size: 13.5px; }
++.bmeta { color: var(--muted); }
++.bcard .age { display: inline-flex; align-items: center; gap: 5px; }
++.bcard .age i { width: 9px; height: 9px; border-radius: 50%; border: 2px solid currentColor; display: inline-block; }
++/* Age by shape, word and colour: fresh (filled), cooling (half), cold (empty ring and a warn edge). */
++.age-fresh { border-left-color: var(--accent); } .age-fresh .age i { background: var(--accent); border-color: var(--accent); }
++.age-cooling .age i { background: linear-gradient(90deg, var(--muted) 50%, transparent 50%); }
++.age-cold { border-left-color: var(--warn); } .age-cold .age { color: var(--warn); }
++.is-overdue { border-left-color: var(--warn); border-left-width: 6px; }
++.bcard .move select { font: inherit; font-size: 13px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); min-height: 32px; }
++.how-it-looks .designs { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; border: 0; padding: 0; }
++.design-card { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; border: 1px solid var(--line); border-radius: 8px; padding: 10px; cursor: pointer; }
++.design-card span { grid-column: 2; color: var(--muted); font-size: 13px; } .design-card.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
++@media (max-width: 700px) {
++  /* Phones: one stage at a time, swiped sideways; 44 px targets. */
++  .columns { grid-auto-columns: 86%; scroll-snap-type: x mandatory; }
++  .col { scroll-snap-align: start; }
++  .bcard .move select { min-height: 44px; width: 100%; }
++  .bcard a { min-height: 44px; display: inline-flex; align-items: center; }
++  .board-tools .as-table { margin-left: 0; }
++}
++
++/* axe, 1 Dec 2026 (cl-1.crm.design's Board review): ".grid td a.badge" set the table's "Question for you" badge to the
++   text colour on the accent (contrast 1.7 to 1.96); the badge keeps its own colours in the table too. */
++.grid td a.badge.q-wait { color: var(--bg); }
++.grid td a.badge.q-overdue { color: #fff; }
+diff --git a/crm/tests/browser-board.cjs b/crm/tests/browser-board.cjs
+new file mode 100644
+index 0000000..13318dd
+--- /dev/null
++++ b/crm/tests/browser-board.cjs
+@@ -0,0 +1,53 @@
++// Browser check of The Board (cl-1.crm.design's design, Site__Agent__Design c58a9af), in demo mode, at 1440 and 390 px:
++// ?design=board shows a column per stage with the one-line answer; Move on a card asks in a sentence, with the file
++// folded, and Write it moves the card; "Show as a table" goes back to The Day's table and is kept; no sideways scroll.
++//   node crm/tests/browser-board.cjs   (built site at http://localhost:8765)
++// By cl-1.crm.admin-dev@SovereignWebsite.dinis, 1 Dec 2026. Apache-2.0.
++const { chromium } = require('playwright');
++const BASE = 'http://localhost:8765/';
++const errors = [];
++const check = (ok, what) => { if (!ok) errors.push(what); };
++const text = async (p, sel) => ((await p.textContent(sel).catch(() => '')) || '').replace(/\s+/g, ' ').trim();
++
++(async () => {
++  const b = await chromium.launch();
++  for (const width of [1440, 390]) {
++    const ctx = await b.newContext({ viewport: { width, height: 900 } });
++    const p = await ctx.newPage();
++    p.on('pageerror', (e) => errors.push(`${width}: page error ${e.message}`));
++    const wide = async (where) => { const sw = await p.evaluate(() => document.documentElement.scrollWidth); check(sw <= width, `${width} ${where}: page is ${sw} px wide`); };
++
++    await p.goto(BASE + '?design=board#/board'); await p.waitForSelector('.columns');
++    check(await p.evaluate(() => document.documentElement.dataset.design) === 'board', `${width}: data-design is not board`);
++    const stages = await p.$$eval('.columns section.col', (s) => s.length);
++    check(stages >= 5, `${width}: ${stages} columns`);
++    check(/^\d+ open deals?; \d+ (looks|look) stuck/.test(await text(p, '.board-answer')), `${width}: answer line "${await text(p, '.board-answer')}"`);
++    await wide('The Board');
++
++    // Move the first card of the first column with cards to the next stage.
++    const sel = await p.$('select[data-move]');
++    check(!!sel, `${width}: no Move select`);
++    const org = await sel.getAttribute('data-move');
++    const from = await p.$eval(`li.bcard[data-org="${org}"]`, (li) => li.closest('section.col').getAttribute('aria-labelledby'));
++    const to = await sel.$$eval('option', (os) => os.find((o) => !o.selected).value);
++    await sel.selectOption(to); await p.waitForSelector('#pending');
++    const summary = await text(p, '#pending .pending-summary');
++    check(/^You are moving .+ from .+ to .+\./.test(summary), `${width} Move: confirm is not a sentence: "${summary}"`);
++    check(await p.$eval('#pending details.pending-files', (d) => !d.open).catch(() => false), `${width} Move: the file is not folded`);
++    check(!(await p.isVisible('#pending pre')), `${width} Move: raw file text is visible`);
++    await wide('Move confirm');
++    await p.click('#w-go'); await p.waitForSelector('.columns');
++    const now = await p.$eval(`li.bcard[data-org="${org}"]`, (li) => li.closest('section.col').getAttribute('aria-labelledby')).catch(() => null);
++    check(now === `col-${to}` && now !== from, `${width} Move: ${org} is in ${now}, not col-${to}`);
++
++    await p.click('a.as-table'); await p.waitForSelector('table.grid');
++    check(await p.evaluate(() => document.documentElement.dataset.design) === 'day', `${width}: Show as a table did not switch to The Day`);
++    await p.goto(BASE + '#/board'); await p.waitForSelector('table.grid');
++    check(!(await p.$('.columns')), `${width}: The Day's choice is not kept`);
++    await wide('the table');
++    await ctx.close();
++  }
++  await b.close();
++  console.log('errors:', JSON.stringify(errors));
++  process.exit(errors.length ? 1 : 0);
++})().catch((e) => { console.error(e); process.exit(1); });
+diff --git a/site/app/index.html b/site/app/index.html
+index 95b6201..84edf6f 100644
+--- a/site/app/index.html
++++ b/site/app/index.html
+@@ -45,7 +45,7 @@
+   </nav>
+   <button type="button" id="ask-toggle" class="quiet small" aria-controls="ask" aria-expanded="false">Ask</button>
+   <button type="button" id="me" class="quiet small">Set your name</button>
+-  <label class="theme-pick" for="theme"><span>Theme</span> <select id="theme">
++  <label class="theme-pick" for="theme"><span>Theme</span> <select id="theme" aria-label="Theme">
+     <option value="auto">Auto (Day or Night)</option>
+     <option value="day">Day</option>
+     <option value="board">Board</option>
+@@ -55,7 +55,7 @@
+   </select></label>
+   <button type="button" id="mode" class="mode">Vault: Demo ▾</button>
+ </header>
+-<div id="banner" class="banner" hidden></div>
++<div id="banner" class="banner" role="region" aria-label="Notice" hidden></div>
+ <section id="vaulthead" class="vaulthead" aria-label="The open vault" hidden></section>
+ <nav id="trail" class="trail" aria-label="Where you have been" hidden></nav>
+ <main id="main"><h1>Today</h1><p class="muted">Loading…</p></main>
+-- 
+2.43.0
+
