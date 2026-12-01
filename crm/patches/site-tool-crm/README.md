@@ -4,10 +4,10 @@ The rule now is that patches go in the CRM team vault (m330f3fd, `patches/admin-
 
 | Order | File | sha256 (first 16) | What |
 |---|---|---|---|
-| 1, urgent | 2026-12-01__ci-320-wide-font.mbox | ca048f2203a55747 | CI red: at 320 px with CI's fallback font (DejaVu Sans), the footer's report button could not wrap and made every page 328 px wide; Hot, Import and a company page were wider too. Fix in style.css, plus a 320 px pass with DejaVu Sans in browser-coldwalk.cjs, which fails without the fix. Base: dev d2fc2cb. |
-| 2 | 2026-12-01__agent-views.mbox | 80147d2f422085a2 | org-task0046, three commits: an agent view (index.json as crm.view/1, by the model's adminView, and index.md) beside every admin page, article, /join/ and the guide, linked with rel=alternate; the app's `#/<page>?view=agent` and `?view=md` with cl-1.crm.ontologist's pageView. Applies after 1. |
+| 1, urgent | 2026-12-01__ci-320-wide-font.mbox | 822dfc807f80aba0 | CI red: at 320 px with CI's fallback font (DejaVu Sans), the footer's report button could not wrap and made every page 328 px wide; Hot, Import and a company page were wider too. Fix in style.css, plus a 320 px pass with DejaVu Sans in browser-coldwalk.cjs, which fails without the fix. Base: dev 3adad87. |
+| 2 | 2026-12-01__agent-views.mbox | 4a21ff7baf47b2af | org-task0046, three commits: an agent view (index.json as crm.view/1, by the model's adminView, and index.md) beside every admin page, article, /join/ and the guide, linked with rel=alternate; the app's `#/<page>?view=agent` and `?view=md` with cl-1.crm.ontologist's pageView. Applies after 1. |
 
-Apply on Site__Tool__CRM dev d2fc2cb with `git am` in that order; both apply cleanly there. Then build, copy `app.js` and `style.css` into `site/app/`, and (after 2) regenerate the admin pages so that `site/` gets the views.
+Apply on Site__Tool__CRM dev 3adad87 with `git am` in that order; both apply cleanly there. Then build, copy `app.js` and `style.css` into `site/app/`, and (after 2) regenerate the admin pages so that `site/` gets the views.
 
 ## Checks on d2fc2cb with both applied
 - `node --test crm/tests/*.test.mjs`: 133/133 (132 with only the CI fix)

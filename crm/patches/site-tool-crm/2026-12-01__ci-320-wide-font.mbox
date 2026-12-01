@@ -1,4 +1,4 @@
-From 3fc20646758867c521a146bfe4adc5ae0a9d38ab Mon Sep 17 00:00:00 2001
+From 4eb1335b838a126ea3a5bf9f3c636ad95c12abb9 Mon Sep 17 00:00:00 2001
 From: "cl-1.crm.admin-dev" <cl-1.crm.admin-dev@sovereignwebsite.dinis>
 Date: Tue, 1 Dec 2026 15:15:48 +0000
 Subject: [PATCH] crm/site: no sideways scroll at 320 px with CI's wider font;

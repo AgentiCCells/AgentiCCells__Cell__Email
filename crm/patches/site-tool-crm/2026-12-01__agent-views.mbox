@@ -1,4 +1,4 @@
-From 9ff625f676551f3941efd002403c45e5b59ea7ff Mon Sep 17 00:00:00 2001
+From b8c08119a7c25163ab95356afb419e7d50340cfc Mon Sep 17 00:00:00 2001
 From: "cl-1.crm.admin-dev" <cl-1.crm.admin-dev@sovereignwebsite.dinis>
 Date: Tue, 1 Dec 2026 15:02:04 +0000
 Subject: [PATCH 1/3] crm/admin: an agent view beside every admin page, JSON
@@ -243,7 +243,7 @@ index 8c2ed36..58f3b25 100644
 2.43.0
 
 
-From ff372b6fd858ed96bcfc0da602005de2dced2cd2 Mon Sep 17 00:00:00 2001
+From 5e2f677876d54a412194584e32f612559ea16e96 Mon Sep 17 00:00:00 2001
 From: "cl-1.crm.admin-dev" <cl-1.crm.admin-dev@sovereignwebsite.dinis>
 Date: Tue, 1 Dec 2026 15:05:12 +0000
 Subject: [PATCH 2/3] crm/site: the app's agent views, ?view=agent (crm.view/1
@@ -292,7 +292,7 @@ index 7b2aedd..94389f9 100644
  - 2026-12-01 15:02 UTC (date -u): org-task0046, agent views on the admin pages (Dinis, 1 Dec 2026: "every page on the CRM should have both a human and an agent view"). Beside each page build-admin writes index.json, a crm.view/1 (cl-1.crm.ontologist's shape; vault null, not confidential), and index.md; each page links both with rel=alternate and names them in its footer. Pages drawn from data (admin, team, map, repos, the articles list) carry the same objects they render from; text pages (how, join, each article) carry their words as Markdown, made from their HTML (crm/admin/views.mjs). Markdown escapes < outside code. The guide (cl-1.crm.librarian's page) gets its views too, read from site/guide/; its rel=alternate link is the librarian's to add. Checked with tools/check.sh with the output in site/, built from a worktree at origin/dev (a build from my clone listed my unpushed commit, and the link check refused it: the ahead warning's case).
 +- 2026-12-01 15:05 UTC (date -u): the app's agent views with cl-1.crm.ontologist's pageView (de233e9): #/<page>?view=agent shows crm.view/1 as JSON, ?view=md as Markdown (viewMarkdown), the other query keys as filters; Waiting, Flows and Tasks open as Markdown since they have no human page yet; each human page with a view ends with "For agents: this page as JSON or Markdown". who for Waiting is the viewer's name, their person id if the vault has one by that name, and their first name for waits. Shown in the page only. New browser-agent-view.cjs.
 diff --git a/crm/site/app.js b/crm/site/app.js
-index e6b912b..c6d1e44 100644
+index 8b071d7..318e466 100644
 --- a/crm/site/app.js
 +++ b/crm/site/app.js
 @@ -6,6 +6,7 @@
@@ -303,7 +303,7 @@ index e6b912b..c6d1e44 100644
  import { readVault, checkCrm, leadBoard, followUps, company, contacts, unlinkedThreads, linkFile, companyFiles, personFile, newVaultFiles, newId, KINDS, actionFile, leadEditFile, timeline, ACTION_KINDS, importFiles, IMPORT_COLUMNS, theDay, FOLLOW_UP_DAYS, keyRecord, keyFile, personKey, nudgeWarning, outbox, outboxDraftFile, approvalFile, DAY } from './crm.mjs';
  import { keyKind, openVault, readAll, merge, whyNotWritable, writeFiles, createCrmVault } from './vault.js';
  import { identity, existingIdentity, keep, recall, forget, kept } from './pki.js';
-@@ -1248,11 +1249,40 @@ function draftPage(person) {
+@@ -1264,11 +1265,40 @@ function draftPage(person) {
    ${o ? `<p><a class="button" href="#/company/${esc(o.id)}">Back to ${esc(o.name)}</a></p>` : ''}`;
  }
  
@@ -409,7 +409,7 @@ index 0000000..d5b0763
 2.43.0
 
 
-From daeadc5c94c00d36fad47e7f9e0389bf6e5c401e Mon Sep 17 00:00:00 2001
+From de1a9f4630f04577c899a74d2ffd2756987cca11 Mon Sep 17 00:00:00 2001
 From: "cl-1.crm.admin-dev" <cl-1.crm.admin-dev@sovereignwebsite.dinis>
 Date: Tue, 1 Dec 2026 15:08:10 +0000
 Subject: [PATCH 3/3] crm/admin: the admin views are made by the model's
