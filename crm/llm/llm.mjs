@@ -222,7 +222,8 @@ export function relay({ baseUrl, label, sees, model, prices = {}, maxTokens = 80
 // browser's own model sends nothing anywhere, so it is neither.
 export const CONFIDENTIAL_REFUSAL = 'This vault is marked confidential, so Ask is off. Dinis can change that.';
 export function confidentialGate(view, provider) {
-  if (!provider?.offDevice) return { refuse: null, caution: null };
+  // Only a provider that says offDevice: false is exempt; one that forgets the flag is gated (cl-1.crm.vault-app, 1 Dec 2026).
+  if (provider?.offDevice === false) return { refuse: null, caution: null };
   if (view?.confidential === true) return { refuse: CONFIDENTIAL_REFUSAL, caution: null };
   if (view?.confidential !== false) return { refuse: null, caution: 'This vault does not say whether it is confidential. Ask only if what is on this page may go to the model provider named above.' };
   return { refuse: null, caution: null };
