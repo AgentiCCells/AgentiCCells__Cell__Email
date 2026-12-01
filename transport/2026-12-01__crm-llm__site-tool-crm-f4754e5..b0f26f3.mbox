@@ -1,0 +1,495 @@
+From 3097513aafac71d389fad29657347d62318fe2d8 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 1 Dec 2026 15:32:23 +0000
+Subject: [PATCH 1/2] crm: the browser agent proposes a page to open
+ (open_page, org-task0059)
+
+A new act tool on the CRM tool site, open_page. The model names a page from the menu's sections
+that have an agent view, or a company by name or id, with the board's filters if it likes. The
+panel shows the proposal in words ("Open Lead board, showing only stage New."), and only Confirm
+changes the address. Unknown pages, filters a page does not take, unknown stages and ambiguous
+companies are refused, and the model is told why.
+
+The panel now keeps the agent's turns when the page changes, since its session spans pages. The
+plain Ask still starts afresh on each page. A proposal's Confirm can now say what it did
+("Opened.") instead of always "written to the vault".
+
+New nav-tools.test.mjs (3 tests); browser-ask-agent.cjs now 28 checks.
+
+Agent: cl-1.crm.llm@SovereignWebsite.dinis
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_018yvwtQjzEc7noVCkppc6Bw
+---
+ crm/llm/panel.mjs               |  5 +++--
+ crm/llm/tools.mjs               | 39 +++++++++++++++++++++++++++++++++
+ crm/notes/llm-log.md            |  1 +
+ crm/site/ask.js                 | 10 +++++++--
+ crm/tests/browser-ask-agent.cjs | 11 ++++++++++
+ crm/tests/nav-tools.test.mjs    | 39 +++++++++++++++++++++++++++++++++
+ 6 files changed, 101 insertions(+), 4 deletions(-)
+ create mode 100644 crm/tests/nav-tools.test.mjs
+
+diff --git a/crm/llm/panel.mjs b/crm/llm/panel.mjs
+index e82c200..51e507a 100644
+--- a/crm/llm/panel.mjs
++++ b/crm/llm/panel.mjs
+@@ -119,7 +119,8 @@ export function mountAsk({ llm, provider, getView, noModelHint = '', usage = nul
+   function refresh() {
+     const page = getView() || { title: 'nothing open', records: [] };
+     const key = `${page.title}|${page.vault}|${page.view || ''}`;
+-    if (key !== viewKey) { viewKey = key; history = []; answers.replaceChildren(); }
++    // A new page starts a new plain conversation; the agent's turns stay, since its session spans pages (open_page).
++    if (key !== viewKey) { viewKey = key; history = []; for (const li of [...answers.children]) if (!li.classList.contains('ask-agent-turn')) li.remove(); }
+     // The site's data goes after the page's own records, so the page is never crowded out by it.
+     const on = ticked();
+     const view = on.length ? { ...page, records: [...(page.records || []), ...on.flatMap((s) => s.def.records(s.data))] } : page;
+@@ -252,7 +253,7 @@ export function mountAsk({ llm, provider, getView, noModelHint = '', usage = nul
+       confirm.disabled = true; later.disabled = true;
+       try {
+         const r = agent.onConfirm ? await agent.onConfirm(p) : null;
+-        if (r?.done) result.textContent = 'Done: written to the vault.';
++        if (r?.done) result.textContent = r.message || 'Done: written to the vault.';
+         else if (r?.copy) { result.textContent = 'Not written: this vault does not allow writes from the panel yet. Copy this and add it yourself:'; box.append(el('pre', { class: 'ask-context ask-copy' }, r.copy)); }
+         else result.textContent = 'Not written.';
+       } catch (e) { result.textContent = 'Not written: ' + e.message; }
+diff --git a/crm/llm/tools.mjs b/crm/llm/tools.mjs
+index 07c8135..881e6b8 100644
+--- a/crm/llm/tools.mjs
++++ b/crm/llm/tools.mjs
+@@ -278,3 +278,42 @@ export function makeTaskTools({ v, crm, owner = '', by = '', hide = (x) => Strin
+       return { proposal: { ...r.proposal, words: hide(r.proposal.words) } };
+     } }];
+ }
++
++// ---------- open_page (org-task0059: "drive the UI through tools", Dinis's memo of 1 Dec, item 6) ----------
++// The agent proposes a page to open; the page opens only when the person presses Confirm. pages: [{ id, title }] the agent
++// may open (the menu's sections); filterKeys: { board: ['stage', ...] } the filters a page takes; v: the open vault, for a
++// company's page and stage names. Returns { proposal: { kind: 'open', hash, words } } or { error }.
++export function proposePage(args, { pages = [], filterKeys = {}, v = null } = {}) {
++  const a = args || {}, page = String(a.page ?? '').trim().replace(/^#?\/?/, '');
++  const company = String(a.company ?? '').trim();
++  if (page === 'company' || (!page && company)) {
++    if (!company) return { error: 'say which company' };
++    const orgs = v?.orgs || [], q = fold(company);
++    const hits = orgs.filter((o) => o.id === company || fold(o.name) === q);
++    const near = hits.length ? hits : orgs.filter((o) => fold(o.name).includes(q));
++    if (near.length !== 1) return { error: near.length ? `"${company}" matches ${near.length} companies; give its id` : `no company "${company}" here` };
++    return { proposal: { kind: 'open', hash: `#/company/${encodeURIComponent(near[0].id)}`, words: `Open the page of ${near[0].name}.` } };
++  }
++  const p = pages.find((x) => x.id === page || fold(x.title) === fold(page));
++  if (!p) return { error: `no page "${page}"; the pages are: ${pages.map((x) => x.id).join(', ')}` };
++  const keys = filterKeys[p.id] || [], f = {};
++  for (const part of String(a.filters ?? '').split(',').map((s) => s.trim()).filter(Boolean)) {
++    const m = part.match(/^([a-z_]+)\s*[=:]\s*(.+)$/i);
++    if (!m) return { error: `filters: write them as name=value (got "${part}")` };
++    const k = m[1].toLowerCase();
++    if (!keys.includes(k)) return { error: keys.length ? `${p.title} takes the filters ${keys.join(', ')}, not ${k}` : `${p.title} takes no filters` };
++    let val = m[2].trim();
++    if (k === 'stage') { const s = (v?.stages || []).find((x) => x.id === val || fold(x.name) === fold(val)); if (!s) return { error: `no stage "${val}" here` }; val = s.id; }
++    f[k] = val;
++  }
++  const qs = new URLSearchParams(f).toString();
++  const said = Object.entries(f).map(([k, x]) => `${k} ${k === 'stage' ? (v?.stages || []).find((s) => s.id === x)?.name || x : x}`);
++  return { proposal: { kind: 'open', hash: `#/${p.id}${qs ? '?' + qs : ''}`, words: `Open ${p.title}${said.length ? `, showing only ${said.join(' and ')}` : ''}.` } };
++}
++export function makeNavTools({ pages = [], filterKeys = {}, getVault = () => null }) {
++  if (!pages.length) return [];
++  return [{ name: 'open_page', kind: 'act', about: 'propose opening a page of the CRM for the person (they confirm or not); a company\'s page with page "company" and the company',
++    args: { page: { type: 'string', required: true, about: `one of: ${pages.map((x) => x.id).join(', ')}, or company` }, company: { type: 'string', about: 'a company name or id, for page company' },
++      filters: { type: 'string', about: Object.entries(filterKeys).map(([k, ks]) => `${k} takes ${ks.join(', ')}`).join('; ') + ' (name=value, comma-separated)' } },
++    run: async (args) => { const r = proposePage(args, { pages, filterKeys, v: getVault() }); return r.error ? `Not proposed: ${r.error}.` : r; } }];
++}
+diff --git a/crm/notes/llm-log.md b/crm/notes/llm-log.md
+index f8459ca..bdec308 100644
+--- a/crm/notes/llm-log.md
++++ b/crm/notes/llm-log.md
+@@ -23,3 +23,4 @@
+ - 2026-12-01 (clock): org-task0059 (an LLM on each page, due 6 Dec): plan written as a proposal, crm/notes/2026-12-01-llm-agent-on-every-page.md. Step 1 on /app/ with the model on the device, propose-only tools to drive the UI (open_page, fill_form, draft_board_item), the public pages need the keeper's yes, and a model off the device needs the vault app or relay B (org-dec00007).
+ - 2026-12-01 (clock): org-task0043: draft_board_item (cl-1.conductor.crm said go ahead, about 15:14 UTC). The agent proposes a new board item (crm.task/1) built by the model's own taskFile, said in words; a key-shaped argument is refused; Confirm gives the text to copy, nothing is written. Also: Export's clipboard refusal no longer shows as a page error. task-tools.test.mjs (4 tests); browser-vault-app-agent.cjs now 31 checks.
+ - 2026-12-01 (clock): org-task0059 step 1: the browser agent on every /app/ page, with the model on the device (crm/site/ask.js siteAgent; page_view is viewMarkdown(pageView(...)) on the 12 view pages, else the panel's records; draft_board_item proposes only). Each tool step now shows, folded, the exact text that went to the model (site and vault app). browser-ask-agent.cjs: 24 checks. Rebased on dev 9995dae, where 4b, the plan and draft_board_item have landed. The keeper's conditions for the public pages are recorded in the plan.
++- 2026-12-01 (clock): org-task0059: open_page. The agent proposes a page (the menu's sections with an agent view, or a company's page) with the board's filters checked; Confirm opens it, nothing else. The panel keeps the agent's turns across pages (plain Ask still starts afresh per page). nav-tools.test.mjs (3 tests); browser-ask-agent.cjs now 28 checks.
+diff --git a/crm/site/ask.js b/crm/site/ask.js
+index 852eed0..fb7c2be 100644
+--- a/crm/site/ask.js
++++ b/crm/site/ask.js
+@@ -27,6 +27,8 @@ export function siteAgent({ provider, getVault, getNow, getMe = () => '', getPag
+       ...TOOLS.makeReadTools({ v, crm: CRM, now: getNow(), hide, cap }),
+       ...TOOLS.makeBrowserTools({ getPageText, hide, cap }),
+       ...TOOLS.makeTaskTools({ v, crm: CRM, owner, by: `${owner || 'The person'} via cl-1.crm.llm browser agent`, hide, now: getNow }),
++      // Pages it may propose to open: the menu's sections that have an agent view (the others are forms or empty).
++      ...TOOLS.makeNavTools({ pages: CRM.SECTIONS.filter((x) => CRM.VIEW_PAGES.includes(x.id)), filterKeys: { board: CRM.BOARD_FILTERS }, getVault }),
+     ];
+   };
+   const live = () => build().map((t) => ({ ...t, run: (args) => {
+@@ -36,8 +38,12 @@ export function siteAgent({ provider, getVault, getNow, getMe = () => '', getPag
+   return {
+     describe: AGENT.describeEvent, greet: GREET,
+     create: () => AGENT.createAgent({ provider, tools: live(), person: getMe() || '', gate: () => LLM.confidentialGate(getView() || {}, provider).refuse }),
+-    // Nothing is written from the panel: Confirm shows the exact text to add by hand.
+-    onConfirm: async (p) => ({ copy: `${p.path || ''}\n${JSON.stringify(p.after || p, null, 2)}` }),
++    // Nothing is written from the panel: Confirm shows the exact text to add by hand. Opening a page is the one thing
++    // Confirm does here: it changes the address, which the person can go back from.
++    onConfirm: async (p) => {
++      if (p.kind === 'open') { globalThis.location.hash = p.hash; return { done: true, message: 'Opened.' }; }
++      return { copy: `${p.path || ''}\n${JSON.stringify(p.after || p, null, 2)}` };
++    },
+   };
+ }
+ 
+diff --git a/crm/tests/browser-ask-agent.cjs b/crm/tests/browser-ask-agent.cjs
+index 08c988f..6405388 100644
+--- a/crm/tests/browser-ask-agent.cjs
++++ b/crm/tests/browser-ask-agent.cjs
+@@ -31,6 +31,8 @@ const SCRIPT = [
+   '{"answer":"Proposed: confirm it to get the text to add."}',
+   '{"tool":"page_view","args":{}}',
+   '{"answer":"This is one company\'s page."}',
++  '{"tool":"open_page","args":{"page":"board","filters":"stage=New"},"why":"to show the new leads"}',
++  '{"answer":"Proposed: confirm it to open the board."}',
+ ];
+ 
+ (async () => {
+@@ -81,6 +83,15 @@ const SCRIPT = [
+     await p.waitForFunction(() => /Written by/.test([...document.querySelectorAll('.ask-agent-turn .ask-label')].at(-1)?.textContent || ''));
+     const last = JSON.stringify((await p.evaluate(() => window.__prompts)).at(-1));
+     check(tag, 'on a company page, page_view gives its records', /records/.test(last) && /company/.test(last));
++    // open_page: proposed in words; the page opens only on Confirm, and the agent's turns stay in the panel.
++    await p.fill('#ask-q', 'Show me the new leads'); await p.click('#ask-go');
++    await p.waitForSelector('.ask-agent-turn:last-child .ask-proposal .ask-confirm');
++    const before = await p.evaluate(() => location.hash);
++    check(tag, 'open_page is proposed in words, and nothing opens yet', (await p.textContent('.ask-agent-turn:last-child .ask-proposal pre')) === 'Open Lead board, showing only stage New.' && before === href);
++    const turns = await p.$$eval('.ask-agent-turn', (x) => x.length);
++    await p.click('.ask-agent-turn:last-child .ask-proposal .ask-confirm');
++    await p.waitForFunction(() => location.hash === '#/board?stage=new'); await p.waitForSelector('tbody tr');
++    check(tag, 'Confirm opens the board with the filter, and the agent\'s turns stay', (await p.textContent('.ask-agent-turn:last-child .ask-proposal p.small:last-child')) === 'Opened.' && (await p.$$eval('.ask-agent-turn', (x) => x.length)) === turns);
+     check(tag, 'no request left the site', away.length === 0);
+     check(tag, 'no horizontal scroll', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+     if (shots) await p.screenshot({ path: path.join(shots, `site-ask-agent-${tag}.png`), fullPage: false });
+diff --git a/crm/tests/nav-tools.test.mjs b/crm/tests/nav-tools.test.mjs
+new file mode 100644
+index 0000000..909d006
+--- /dev/null
++++ b/crm/tests/nav-tools.test.mjs
+@@ -0,0 +1,39 @@
++// open_page: the browser agent proposes a page to open, with filters checked against what the page takes; nothing opens
++// until the person confirms (the site does that, not this tool). Made-up data only.
++// By cl-1.crm.llm@SovereignWebsite.dinis, 2026-12-01. Apache-2.0.
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import * as CRM from '../model/crm.mjs';
++import { proposePage, makeNavTools } from '../llm/tools.mjs';
++
++const PAGES = CRM.SECTIONS.filter((x) => CRM.VIEW_PAGES.includes(x.id));
++const V = { stages: CRM.STAGES, orgs: [{ id: 'o01', name: 'Example Analytics (mock)' }, { id: 'o02', name: 'Example Bakery (mock)' }, { id: 'o03', name: 'Example Bank (mock)' }] };
++const opts = { pages: PAGES, filterKeys: { board: CRM.BOARD_FILTERS }, v: V };
++
++test('proposePage: a page, by id or title, with its filters, in words', () => {
++  assert.deepEqual(proposePage({ page: 'today' }, opts).proposal, { kind: 'open', hash: '#/today', words: 'Open Today.' });
++  assert.deepEqual(proposePage({ page: 'Lead board', filters: 'stage=Talking, due=overdue' }, opts).proposal, { kind: 'open', hash: '#/board?stage=talking&due=overdue', words: 'Open Lead board, showing only stage Talking and due overdue.' });
++  assert.deepEqual(proposePage({ page: 'company', company: 'analytics' }, opts).proposal, { kind: 'open', hash: '#/company/o01', words: 'Open the page of Example Analytics (mock).' });
++  assert.equal(proposePage({ company: 'o03' }, opts).proposal.hash, '#/company/o03');
++});
++
++test('proposePage refuses pages, filters and companies that are not there', () => {
++  const no = (a) => proposePage(a, opts).error;
++  assert.match(no({ page: 'import' }), /no page "import"; the pages are: today, board/);
++  assert.match(no({ page: 'admin' }), /no page "admin"/);
++  assert.match(no({ page: 'board', filters: 'colour=red' }), /takes the filters stage, owner/);
++  assert.match(no({ page: 'contacts', filters: 'stage=new' }), /Contacts takes no filters/);
++  assert.match(no({ page: 'board', filters: 'stage=Lost in space' }), /no stage "Lost in space"/);
++  assert.match(no({ page: 'board', filters: 'just words' }), /name=value/);
++  assert.match(no({ page: 'company', company: 'Example Ba' }), /matches 2 companies/);
++  assert.match(no({ page: 'company' }), /say which company/);
++});
++
++test('makeNavTools: one act tool that only proposes', async () => {
++  const [t, ...rest] = makeNavTools({ pages: PAGES, filterKeys: { board: CRM.BOARD_FILTERS }, getVault: () => V });
++  assert.equal(rest.length, 0);
++  assert.deepEqual([t.name, t.kind], ['open_page', 'act']);
++  assert.equal((await t.run({ page: 'board', filters: 'stage=new' })).proposal.hash, '#/board?stage=new');
++  assert.match(await t.run({ page: 'nowhere' }), /^Not proposed: no page "nowhere"/);
++  assert.deepEqual(makeNavTools({ pages: [] }), []);
++});
+-- 
+2.43.0
+
+
+From b0f26f3b26a5cfc9cc99935de89631606e83e40c Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 1 Dec 2026 15:38:00 +0000
+Subject: [PATCH 2/2] crm: the browser agent fills in the page's own forms,
+ never submitting them (fill_form, org-task0059)
+
+A new act tool on the CRM tool site, fill_form, for four of the page's own forms: write an email,
+edit stage, owner and next step, log an action, and change a hot-list case. The model gives the
+form and its fields. Each value is checked against what the form on the page offers now: a
+choice by its label or value, a date as yyyy-mm-dd, a text within the field's limit. The panel
+shows the proposal in words. Confirm fills the form in, opens it if it is folded and puts the
+person on its button; the agent never submits it. The email form only puts a draft in the
+Outbox, and every form's own button still asks before anything is written.
+
+A form not on the page, an unknown field, a choice that is not offered and a key-shaped value are
+refused, and the model is told why. A Confirm that could not be done says so.
+
+New form-tools.test.mjs (3 tests). browser-ask-agent.cjs is now 36 checks, including that
+nothing is filled before Confirm and that the form is not submitted. It is listed in
+BROWSER-TESTS.md under "run anywhere".
+
+Agent: cl-1.crm.llm@SovereignWebsite.dinis
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_018yvwtQjzEc7noVCkppc6Bw
+---
+ crm/llm/panel.mjs               |  1 +
+ crm/llm/tools.mjs               | 48 +++++++++++++++++++++++++++++++++
+ crm/notes/llm-log.md            |  1 +
+ crm/site/ask.js                 | 45 +++++++++++++++++++++++++++++--
+ crm/tests/BROWSER-TESTS.md      |  1 +
+ crm/tests/browser-ask-agent.cjs | 16 +++++++++++
+ crm/tests/form-tools.test.mjs   | 40 +++++++++++++++++++++++++++
+ 7 files changed, 150 insertions(+), 2 deletions(-)
+ create mode 100644 crm/tests/form-tools.test.mjs
+
+diff --git a/crm/llm/panel.mjs b/crm/llm/panel.mjs
+index 51e507a..2644b5e 100644
+--- a/crm/llm/panel.mjs
++++ b/crm/llm/panel.mjs
+@@ -254,6 +254,7 @@ export function mountAsk({ llm, provider, getView, noModelHint = '', usage = nul
+       try {
+         const r = agent.onConfirm ? await agent.onConfirm(p) : null;
+         if (r?.done) result.textContent = r.message || 'Done: written to the vault.';
++        else if (r?.message) result.textContent = r.message;
+         else if (r?.copy) { result.textContent = 'Not written: this vault does not allow writes from the panel yet. Copy this and add it yourself:'; box.append(el('pre', { class: 'ask-context ask-copy' }, r.copy)); }
+         else result.textContent = 'Not written.';
+       } catch (e) { result.textContent = 'Not written: ' + e.message; }
+diff --git a/crm/llm/tools.mjs b/crm/llm/tools.mjs
+index 881e6b8..17e01aa 100644
+--- a/crm/llm/tools.mjs
++++ b/crm/llm/tools.mjs
+@@ -317,3 +317,51 @@ export function makeNavTools({ pages = [], filterKeys = {}, getVault = () => nul
+       filters: { type: 'string', about: Object.entries(filterKeys).map(([k, ks]) => `${k} takes ${ks.join(', ')}`).join('; ') + ' (name=value, comma-separated)' } },
+     run: async (args) => { const r = proposePage(args, { pages, filterKeys, v: getVault() }); return r.error ? `Not proposed: ${r.error}.` : r; } }];
+ }
++
++// ---------- fill_form (org-task0059: "drive the UI through tools") ----------
++// The agent proposes values for one of the page's own forms; on Confirm the page fills the form in, and the person reads it
++// and presses the form's own button. Nothing is submitted, sent or written by the agent. forms: { id: { title, fields:
++// { name: label } } }, what the model is told. present(id): null when that form is not on the page now, else { fields:
++// { name: { kind: 'text'|'date'|'select', options?: [{ value, label }], max? } } }, read from the form itself.
++export function proposeForm(args, { forms = {}, present = () => null } = {}) {
++  const a = args || {}, id = String(a.form ?? '').trim();
++  const def = forms[id];
++  if (!def) return { error: `no form "${id}"; the forms are: ${Object.keys(forms).join(', ')}` };
++  const here = present(id);
++  if (!here) return { error: `the form "${def.title}" is not on this page; open the page it is on first` };
++  const given = a.fields && typeof a.fields === 'object' && !Array.isArray(a.fields) ? a.fields : null;
++  if (!given || !Object.keys(given).length) return { error: 'give fields as an object of name: value' };
++  const values = {}, lines = [];
++  for (const [k, raw] of Object.entries(given)) {
++    const f = here.fields[k], label = def.fields[k];
++    if (!f || !label) return { error: `"${def.title}" has no field "${k}"; its fields are: ${Object.keys(def.fields).join(', ')}` };
++    const val = String(raw ?? '').trim();
++    if (f.kind === 'select') {
++      const opts = f.options || [];
++      // By value or label; else a label that holds the words, if only one does.
++      let o = opts.find((x) => x.value === val || fold(x.label) === fold(val));
++      if (!o && val) { const near = opts.filter((x) => fold(x.label).includes(fold(val))); if (near.length === 1) o = near[0]; }
++      if (!o) return { error: `${label}: "${val}" is not a choice; the choices are: ${opts.map((x) => x.label).join('; ')}` };
++      values[k] = o.value; lines.push(`- ${label}: ${o.label}`);
++    } else if (f.kind === 'date') {
++      if (!/^\d{4}-\d{2}-\d{2}$/.test(val)) return { error: `${label} must be yyyy-mm-dd` };
++      values[k] = val; lines.push(`- ${label}: ${val}`);
++    } else {
++      if (f.max && val.length > f.max) return { error: `${label} is longer than ${f.max} characters` };
++      values[k] = val; lines.push(`- ${label}: ${val.includes('\n') ? '\n' + val.split('\n').map((x) => '    ' + x).join('\n') : val}`);
++    }
++  }
++  return { proposal: { kind: 'fill', form: id, values, words: `Fill in "${def.title}" on this page:\n${lines.join('\n')}\nYou then read it and press the form's own button. Nothing is sent or written by this.` } };
++}
++export function makeFormTools({ forms = {}, present = () => null, hide = (x) => String(x ?? '') }) {
++  if (!Object.keys(forms).length) return [];
++  return [{ name: 'fill_form', kind: 'act', about: 'propose values for one of the page\'s own forms; on confirm the page fills it in and the person presses its button (nothing is submitted by this)',
++    args: { form: { type: 'string', required: true, about: Object.entries(forms).map(([id, f]) => `${id} (${f.title}: ${Object.keys(f.fields).join(', ')})`).join('; ') },
++      fields: { type: 'object', required: true, about: 'field name: value, as text; a choice by its label' } },
++    run: async (args) => {
++      // A key-shaped string never goes into a form.
++      if (Object.values(args?.fields || {}).some((x) => typeof x === 'string' && hide(x) !== x)) return 'Not proposed: it holds something that looks like a key or a secret; leave that out.';
++      const r = proposeForm(args, { forms, present });
++      return r.error ? `Not proposed: ${r.error}.` : { proposal: { ...r.proposal, words: hide(r.proposal.words) } };
++    } }];
++}
+diff --git a/crm/notes/llm-log.md b/crm/notes/llm-log.md
+index bdec308..4d8a579 100644
+--- a/crm/notes/llm-log.md
++++ b/crm/notes/llm-log.md
+@@ -24,3 +24,4 @@
+ - 2026-12-01 (clock): org-task0043: draft_board_item (cl-1.conductor.crm said go ahead, about 15:14 UTC). The agent proposes a new board item (crm.task/1) built by the model's own taskFile, said in words; a key-shaped argument is refused; Confirm gives the text to copy, nothing is written. Also: Export's clipboard refusal no longer shows as a page error. task-tools.test.mjs (4 tests); browser-vault-app-agent.cjs now 31 checks.
+ - 2026-12-01 (clock): org-task0059 step 1: the browser agent on every /app/ page, with the model on the device (crm/site/ask.js siteAgent; page_view is viewMarkdown(pageView(...)) on the 12 view pages, else the panel's records; draft_board_item proposes only). Each tool step now shows, folded, the exact text that went to the model (site and vault app). browser-ask-agent.cjs: 24 checks. Rebased on dev 9995dae, where 4b, the plan and draft_board_item have landed. The keeper's conditions for the public pages are recorded in the plan.
+ - 2026-12-01 (clock): org-task0059: open_page. The agent proposes a page (the menu's sections with an agent view, or a company's page) with the board's filters checked; Confirm opens it, nothing else. The panel keeps the agent's turns across pages (plain Ask still starts afresh per page). nav-tools.test.mjs (3 tests); browser-ask-agent.cjs now 28 checks.
++- 2026-12-01 (clock): org-task0059: fill_form. The agent proposes values for one of four of the page's own forms (write an email, edit the lead, log an action, change a hot-list case), checked against what the form on the page offers (choices, dates, limits); Confirm fills it in, opens it and puts the person on its button; it is never submitted by the agent. form-tools.test.mjs (3 tests); browser-ask-agent.cjs now 36 checks and listed in BROWSER-TESTS.md. Rebased on dev f4754e5 (step 1 landed as fd5d2e9); open_page is now 3097513.
+diff --git a/crm/site/ask.js b/crm/site/ask.js
+index fb7c2be..1f7fed8 100644
+--- a/crm/site/ask.js
++++ b/crm/site/ask.js
+@@ -17,6 +17,45 @@ import * as CRM from './crm.mjs';
+ // page_view (what this page shows, as its agent view) and draft_board_item, which only proposes. Off until the person ticks
+ // it or presses "Say hello". With the model on the device nothing leaves the browser. The tools read whichever vault is
+ // open when each one runs, so opening another vault needs no new agent.
++// The page's own forms the agent may fill (fill_form): each field's name for the model, its label, and its element id. Only
++// forms that need the person's own button press to do anything; none of them sends mail (the email goes to the Outbox).
++export const FORMS = {
++  'write-email': { title: 'Write an email', fields: { to: ['To', 'e-person'], subject: ['Subject', 'e-subject'], text: ['Text', 'e-text'] } },
++  'edit-lead': { title: 'Edit stage, owner and next step', fields: { stage: ['Stage', 'l-stage'], owner: ['Owner', 'l-owner'], next_step: ['Next step', 'l-next'], due: ['Due', 'l-due'] } },
++  'log-action': { title: 'Log an action', fields: { what: ['What', 'a-kind'], which_way: ['Which way', 'a-dir'], when: ['When', 'a-at'], who: ['Who', 'a-person'], what_happened: ['What happened', 'a-sum'] } },
++  'edit-hot': { title: 'Change a hot-list case', fields: { stage: ['Stage', 'h-stage'], waiting_on: ['Waiting on', 'h-waits'], next_step: ['Your next step', 'h-next'], by: ['By', 'h-due'] } },
++};
++const formsForModel = () => Object.fromEntries(Object.entries(FORMS).map(([id, f]) => [id, { title: f.title, fields: Object.fromEntries(Object.entries(f.fields).map(([k, [label]]) => [k, label])) }]));
++// What the form on the page offers now: its kinds, choices and limits, read from the elements themselves.
++export function formOnPage(id, doc = globalThis.document) {
++  const def = FORMS[id], form = def && doc?.getElementById(id);
++  if (!form) return null;
++  const fields = {};
++  for (const [k, [, elId]] of Object.entries(def.fields)) {
++    const el = form.querySelector('#' + elId);
++    if (!el) continue;
++    if (el.tagName === 'SELECT') fields[k] = { kind: 'select', options: [...el.options].map((o) => ({ value: o.value, label: o.textContent.trim() })) };
++    else if (el.type === 'date') fields[k] = { kind: 'date' };
++    else fields[k] = { kind: 'text', max: el.maxLength > 0 ? el.maxLength : null };
++  }
++  return { fields };
++}
++// Confirm: fill the form in, open it if it is folded, and put the person on its button. It is never submitted here.
++export function fillForm(p, doc = globalThis.document) {
++  const form = doc.getElementById(p.form), def = FORMS[p.form];
++  if (!form || !def) return { done: false, message: 'Not filled: that form is no longer on this page.' };
++  for (const [k, v] of Object.entries(p.values || {})) {
++    const el = form.querySelector('#' + def.fields[k][1]);
++    if (!el) continue;
++    el.value = v;
++    el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true }));
++  }
++  const fold = form.closest('details'); if (fold) fold.open = true;
++  const button = form.querySelector('button[type="submit"]');
++  button?.scrollIntoView?.({ block: 'center' }); button?.focus?.({ preventScroll: true });
++  return { done: true, message: 'Filled in. Read it, then press the form\'s own button if it is right.' };
++}
++
+ export const GREET = 'Say hello to me in one or two sentences, and name the one or two things in this CRM that most need me today. Use crm_summary first.';
+ export function siteAgent({ provider, getVault, getNow, getMe = () => '', getPageText, getView }) {
+   const build = () => {
+@@ -29,6 +68,7 @@ export function siteAgent({ provider, getVault, getNow, getMe = () => '', getPag
+       ...TOOLS.makeTaskTools({ v, crm: CRM, owner, by: `${owner || 'The person'} via cl-1.crm.llm browser agent`, hide, now: getNow }),
+       // Pages it may propose to open: the menu's sections that have an agent view (the others are forms or empty).
+       ...TOOLS.makeNavTools({ pages: CRM.SECTIONS.filter((x) => CRM.VIEW_PAGES.includes(x.id)), filterKeys: { board: CRM.BOARD_FILTERS }, getVault }),
++      ...TOOLS.makeFormTools({ forms: formsForModel(), present: (id) => formOnPage(id), hide }),
+     ];
+   };
+   const live = () => build().map((t) => ({ ...t, run: (args) => {
+@@ -38,10 +78,11 @@ export function siteAgent({ provider, getVault, getNow, getMe = () => '', getPag
+   return {
+     describe: AGENT.describeEvent, greet: GREET,
+     create: () => AGENT.createAgent({ provider, tools: live(), person: getMe() || '', gate: () => LLM.confidentialGate(getView() || {}, provider).refuse }),
+-    // Nothing is written from the panel: Confirm shows the exact text to add by hand. Opening a page is the one thing
+-    // Confirm does here: it changes the address, which the person can go back from.
++    // Nothing is written from the panel: Confirm shows the exact text to add by hand, opens a page (the person can go back),
++    // or fills in one of the page's forms (the person still presses its button).
+     onConfirm: async (p) => {
+       if (p.kind === 'open') { globalThis.location.hash = p.hash; return { done: true, message: 'Opened.' }; }
++      if (p.kind === 'fill') return fillForm(p);
+       return { copy: `${p.path || ''}\n${JSON.stringify(p.after || p, null, 2)}` };
+     },
+   };
+diff --git a/crm/tests/BROWSER-TESTS.md b/crm/tests/BROWSER-TESTS.md
+index 28ac44c..e619499 100644
+--- a/crm/tests/BROWSER-TESTS.md
++++ b/crm/tests/BROWSER-TESTS.md
+@@ -26,6 +26,7 @@ Each of these passed with only the built site, on 1 Dec 2026 (Site__Tool__CRM 99
+ | report | `node crm/tests/browser-report.cjs` |
+ | board, observe, passkey, personal, personal-rotate, personal-step3, personal-step4 | `node crm/tests/browser-<name>.cjs` |
+ | keys | `node crm/tests/browser-keys.cjs <folder for shots>` |
++| ask-agent | `node crm/tests/browser-ask-agent.cjs [folder for shots]` (the browser agent on /app/, with a scripted stand-in for the on-device model; added by cl-1.crm.llm) |
+ | vault-app-agent, vault-app-ask | `node crm/tests/browser-<name>.cjs crm/_build/vault-app/index.html <folder for shots>` |
+ 
+ Adding these to CI is a change to `.github/`, which needs the owner's yes.
+diff --git a/crm/tests/browser-ask-agent.cjs b/crm/tests/browser-ask-agent.cjs
+index 6405388..563a46e 100644
+--- a/crm/tests/browser-ask-agent.cjs
++++ b/crm/tests/browser-ask-agent.cjs
+@@ -31,6 +31,9 @@ const SCRIPT = [
+   '{"answer":"Proposed: confirm it to get the text to add."}',
+   '{"tool":"page_view","args":{}}',
+   '{"answer":"This is one company\'s page."}',
++  '{"tool":"fill_form","args":{"form":"edit-hot","fields":{"next_step":"x"}},"why":"wrong page on purpose"}',
++  '{"tool":"fill_form","args":{"form":"log-action","fields":{"which_way":"They replied","when":"2026-11-22","what_happened":"Called about the pilot"}},"why":"to log the call"}',
++  '{"answer":"Proposed: confirm it to fill in the form, then press its button."}',
+   '{"tool":"open_page","args":{"page":"board","filters":"stage=New"},"why":"to show the new leads"}',
+   '{"answer":"Proposed: confirm it to open the board."}',
+ ];
+@@ -83,6 +86,19 @@ const SCRIPT = [
+     await p.waitForFunction(() => /Written by/.test([...document.querySelectorAll('.ask-agent-turn .ask-label')].at(-1)?.textContent || ''));
+     const last = JSON.stringify((await p.evaluate(() => window.__prompts)).at(-1));
+     check(tag, 'on a company page, page_view gives its records', /records/.test(last) && /company/.test(last));
++    // fill_form: a form not on this page is refused (the model is told); the right one is proposed in words, and Confirm fills
++    // it in, opens it and puts the person on its button, without submitting it.
++    await p.fill('#ask-q', 'Log that they called back about the pilot'); await p.click('#ask-go');
++    await p.waitForSelector('.ask-agent-turn:last-child .ask-proposal .ask-confirm');
++    const fillWords = await p.textContent('.ask-agent-turn:last-child .ask-proposal pre');
++    const told = JSON.stringify((await p.evaluate(() => window.__prompts)).at(-1));
++    check(tag, 'fill_form: the wrong form is refused and the model told; the right one is proposed in words', /not on this page/.test(told) && /^Fill in "Log an action" on this page:\n- Which way: They replied\n- When: 2026-11-22\n- What happened: Called about the pilot\nYou then read it/.test(fillWords));
++    check(tag, 'nothing is filled before Confirm', (await p.inputValue('#a-sum')) === '');
++    await p.click('.ask-agent-turn:last-child .ask-proposal .ask-confirm');
++    await p.waitForFunction(() => document.querySelector('#a-sum').value === 'Called about the pilot');
++    const filled = await p.evaluate(() => ({ dir: document.querySelector('#a-dir').value, at: document.querySelector('#a-at').value, open: document.querySelector('#log-action').closest('details').open, focus: document.activeElement === document.querySelector('#log-action button[type="submit"]'), said: [...document.querySelectorAll('.ask-agent-turn:last-child .ask-proposal p.small')].at(-1).textContent }));
++    check(tag, 'Confirm fills the form and puts the person on its button', filled.dir === 'in' && filled.at === '2026-11-22' && filled.open && filled.focus && /^Filled in\. Read it, then press the form's own button/.test(filled.said));
++    check(tag, 'the form was not submitted (no "Log this action?" question)', !(await p.evaluate(() => /Log this action\?/.test(document.body.innerText))));
+     // open_page: proposed in words; the page opens only on Confirm, and the agent's turns stay in the panel.
+     await p.fill('#ask-q', 'Show me the new leads'); await p.click('#ask-go');
+     await p.waitForSelector('.ask-agent-turn:last-child .ask-proposal .ask-confirm');
+diff --git a/crm/tests/form-tools.test.mjs b/crm/tests/form-tools.test.mjs
+new file mode 100644
+index 0000000..d5e09c5
+--- /dev/null
++++ b/crm/tests/form-tools.test.mjs
+@@ -0,0 +1,40 @@
++// fill_form: the browser agent proposes values for one of the page's own forms, checked against what the form offers now
++// (its choices, dates and limits); the page fills it in on Confirm and the person presses its button. Made-up data only.
++// By cl-1.crm.llm@SovereignWebsite.dinis, 2026-12-01. Apache-2.0.
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import { proposeForm, makeFormTools } from '../llm/tools.mjs';
++import { unsecret } from '../llm/llm.mjs';
++
++const FORMS = { 'log-action': { title: 'Log an action', fields: { which_way: 'Which way', when: 'When', what_happened: 'What happened' } }, 'edit-hot': { title: 'Change a hot-list case', fields: { next_step: 'Your next step' } } };
++const ON_PAGE = { 'log-action': { fields: { which_way: { kind: 'select', options: [{ value: 'out', label: 'We reached out' }, { value: 'in', label: 'They replied' }, { value: 'none', label: 'A note' }] }, when: { kind: 'date' }, what_happened: { kind: 'text', max: 40 } } } };
++const opts = { forms: FORMS, present: (id) => ON_PAGE[id] || null };
++
++test('proposeForm: values checked against the form on the page, said in words', () => {
++  const r = proposeForm({ form: 'log-action', fields: { which_way: 'they replied', when: '2026-11-23', what_happened: 'Called about the pilot' } }, opts);
++  assert.deepEqual(r.proposal.values, { which_way: 'in', when: '2026-11-23', what_happened: 'Called about the pilot' });
++  assert.equal(r.proposal.words, 'Fill in "Log an action" on this page:\n- Which way: They replied\n- When: 2026-11-23\n- What happened: Called about the pilot\nYou then read it and press the form\'s own button. Nothing is sent or written by this.');
++  assert.equal(proposeForm({ form: 'log-action', fields: { which_way: 'note' } }, opts).proposal.values.which_way, 'none', 'a label that holds the words, when only one does');
++  assert.equal(proposeForm({ form: 'log-action', fields: { which_way: 'out' } }, opts).proposal.values.which_way, 'out', 'by value');
++});
++
++test('proposeForm refuses what the form does not offer, and says why', () => {
++  const no = (a) => proposeForm(a, opts).error;
++  assert.match(no({ form: 'send-now', fields: { a: 'b' } }), /no form "send-now"; the forms are: log-action, edit-hot/);
++  assert.match(no({ form: 'edit-hot', fields: { next_step: 'x' } }), /not on this page; open the page it is on first/);
++  assert.match(no({ form: 'log-action', fields: {} }), /give fields as an object/);
++  assert.match(no({ form: 'log-action', fields: { colour: 'red' } }), /has no field "colour"; its fields are: which_way, when, what_happened/);
++  assert.match(no({ form: 'log-action', fields: { which_way: 'by pigeon' } }), /Which way: "by pigeon" is not a choice; the choices are: We reached out; They replied; A note/);
++  assert.match(no({ form: 'log-action', fields: { when: 'yesterday' } }), /When must be yyyy-mm-dd/);
++  assert.match(no({ form: 'log-action', fields: { what_happened: 'x'.repeat(41) } }), /longer than 40 characters/);
++});
++
++test('makeFormTools: one act tool; a key-shaped value is refused', async () => {
++  const [t, ...rest] = makeFormTools({ ...opts, hide: unsecret });
++  assert.equal(rest.length, 0);
++  assert.deepEqual([t.name, t.kind, t.args.fields.type], ['fill_form', 'act', 'object']);
++  assert.match(t.args.form.about, /log-action \(Log an action: which_way, when, what_happened\)/);
++  assert.equal((await t.run({ form: 'log-action', fields: { when: '2026-11-23' } })).proposal.kind, 'fill');
++  assert.match(await t.run({ form: 'log-action', fields: { what_happened: 'code k1.' + 'A'.repeat(80) } }), /looks like a key or a secret/);
++  assert.deepEqual(makeFormTools({ forms: {} }), []);
++});
+-- 
+2.43.0
+
