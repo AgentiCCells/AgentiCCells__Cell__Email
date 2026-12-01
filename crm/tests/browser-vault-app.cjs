@@ -13,7 +13,7 @@ const html = fs.readFileSync(file, 'utf8');
 // The follow-ups the model finds in the demo, at the demo's own time (the app must show the same).
 let DEMO_FOLLOWUPS = null;
 
-function mockVault() {
+function mockVault(mail) {
   const k1 = (a, b) => 'k1.' + a.repeat(120) + '.' + b.repeat(64) + '.';
   const files = {
     'manifest.json': JSON.stringify({ schema: 'crm.vault/1', synthetic: false, name: 'CRM team (mock)', owner: 'Team', created_at: '2026-12-01T01:00:00Z', twin: null, confidential: false, about: 'The team and its agents (mock)', sections: [{ id: 'people', title: 'The team' }, { id: 'today' }, { id: 'calendar' }, { id: 'inbox' }, { id: 'board' }, { id: 'follow-ups', title: 'Waiting' }, { id: 'nope' }] }),
@@ -33,6 +33,7 @@ function mockVault() {
     'people/p1/inbox/2026-12-01T09-00-00Z-a.json': JSON.stringify({ at: '2026-12-01T09:00:00Z', from: 'cl-1.maestro', subject: 'Key for you', body: 'here: ' + k1('M', 'N') }),
     'people/p1/inbox/2026-12-01T10-00-00Z-b.eml': 'From: Pat <pat@example.org>\r\nTo: team@example.org\r\nSubject: Hello from Pat\r\nDate: Mon, 01 Dec 2026 10:00:00 +0000\r\n\r\n<b>bold?</b> <script>window.__xss=2</script> plain text\r\n',
     'index.html': '<html></html>', 'app.json': '{}', 'README.md': '# readme',
+    ...mail,
   };
   const sizes = { 'people/p1/files/huge.bin': 6 * 1024 * 1024 };
   // A 1x1 PNG.
@@ -53,7 +54,32 @@ function mockVault() {
   window.sg.vfs.read = async (p) => { p = p.replace(/^\/+/, ''); if (sizes[p]) throw new Error('should not read a file over the cap'); if (p.endsWith('.png')) return png.buffer.slice(0); return new TextEncoder().encode(files[p]).buffer; };
 }
 
+// Agent mail fixture (EmailFS-lite): a fresh P-256 key stands in for a team key, added to the built page's KEYS.
+const { webcrypto } = require('crypto');
+let MAIL = null, HTML = html;
+async function mailFixture() {
+  const kp = await webcrypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+  const spki = Buffer.from(await webcrypto.subtle.exportKey('spki', kp.publicKey));
+  const fp = 'sha256:' + require('crypto').createHash('sha256').update(spki).digest('hex').slice(0, 16);
+  const eml = (from, to, n, slug, date, subject, extra = []) => [`From: ${from} <${from}@vault.sgraph.ai>`, `To: ${to} <${to}@vault.sgraph.ai>`, `Date: ${date}`, `Subject: ${subject}`, `Message-ID: <${n}-${slug}.${from}@vault.sgraph.ai>`, ...extra, 'X-EmailFS-Kind: task', 'Content-Type: text/plain; charset=utf-8', '', `**Made up**: ${subject}`, ''].join('\r\n');
+  const sign = async (text) => JSON.stringify({ signature: Buffer.from(await webcrypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, kp.privateKey, Buffer.from(text))).toString('base64'), fingerprint: fp });
+  const q = eml('dinis.human', 'conductor.crm', '001', 'hot-list', 'Mon, 01 Dec 2026 09:00:00 +0000', 'Hot list for today?');
+  const r = eml('conductor.crm', 'dinis.human', '001', 're-hot-list', 'Mon, 01 Dec 2026 09:30:00 +0000', 'Re: Hot list for today?', ['In-Reply-To: <001-hot-list.dinis.human@vault.sgraph.ai>']);
+  const w = eml('vault-app.crm', 'conductor.crm', '001', 'inbox-ready', 'Mon, 01 Dec 2026 11:00:00 +0000', 'Inbox ready <script>window.__xss=3</script>');
+  const files = {
+    'mail/conductor.crm/done/001-hot-list.eml': q, 'mail/conductor.crm/done/001-hot-list.eml.sig': await sign(q),
+    'mail/dinis.human/outbox/conductor.crm/001-hot-list.eml': q,
+    'mail/dinis.human/inbox/001-re-hot-list.eml': r.replace('Made up', 'Tampered'), 'mail/dinis.human/inbox/001-re-hot-list.eml.sig': await sign(r),
+    'mail/mailroom/conductor.crm/001-inbox-ready.eml': w, 'mail/mailroom/conductor.crm/001-inbox-ready.eml.sig': JSON.stringify({ signature: 'AAAA', fingerprint: 'sha256:00000000000000ff' }),
+    'mail/conductor.crm/outbox/dinis.human/001-re-hot-list.eml': r,
+  };
+  HTML = html.replace('const KEYS = /*__KEYS__*/[', `const KEYS = /*__KEYS__*/[{"agent":"test.key (made up)","fp":"${fp}","spki":"${spki.toString('base64')}"},`);
+  if (HTML === html) throw new Error('could not add the test key to the page');
+  MAIL = files;
+}
+
 (async () => {
+  await mailFixture();
   {
     const C = await import(path.join(__dirname, '..', 'model', 'crm.mjs'));
     const { demoFiles } = await import(path.join(__dirname, '..', 'vault-app', 'build.mjs'));
@@ -68,9 +94,9 @@ function mockVault() {
     const errs = [];
     p.on('pageerror', (e) => errs.push(e.message));
     p.on('console', (m) => m.type() === 'error' && errs.push(m.text()));
-    if (mode === 'sg') await p.addInitScript(mockVault);
-    await p.route('http://vault-app.test/', (r) => r.fulfill({ contentType: 'text/html', body: html }));
-    await p.goto('http://vault-app.test/');
+    if (mode === 'sg') await p.addInitScript(mockVault, MAIL);
+    await p.route('https://vault-app.test/', (r) => r.fulfill({ contentType: 'text/html', body: HTML }));
+    await p.goto('https://vault-app.test/');
     await p.waitForFunction(() => !/Loading|Reading|Listing/.test(document.getElementById('sub').textContent), null, { timeout: 10000 });
     const text = () => p.evaluate(() => document.body.innerText);
     const prose = () => p.evaluate(() => { const c = document.body.cloneNode(true); c.querySelectorAll('pre, script, style').forEach((e) => e.remove()); return c.textContent; });
@@ -89,7 +115,33 @@ function mockVault() {
       if (JSON.stringify(menu) !== JSON.stringify(want)) fails.push(`sg@${width}: menu from the manifest is ${menu.join(', ')}, not ${want.join(', ')}`);
       if (await p.$eval('#about', (e) => e.hidden || e.textContent) !== 'The team and its agents (mock)') fails.push(`sg@${width}: manifest.about not shown`);
       await nav('Inbox');
-      const heads = await p.$$eval('main h3', (hs) => hs.map((x) => x.textContent));
+      const boxes = await p.$$eval('main table .link', (ls) => ls.map((l) => l.textContent));
+      if (JSON.stringify(boxes) !== JSON.stringify(['conductor.crm', 'dinis.human'])) fails.push(`sg@${width}: mailboxes are ${boxes.join(', ')}`);
+      const threads = await p.$$eval('main details.thread > summary', (ss) => ss.map((x) => x.textContent));
+      if (threads.length !== 2 || !/Hot list for today\? 2 messages/.test(threads.join('|'))) fails.push(`sg@${width}: conversations are ${threads.join(' | ')}`);
+      await p.click('main table .link:has-text("conductor.crm")');
+      const tab = await p.$eval('.tabs [aria-selected=true]', (b) => b.dataset.tab);
+      if (tab !== 'waiting') fails.push(`sg@${width}: the mailbox did not open on Waiting (${tab})`);
+      await p.waitForFunction(() => !/checking/.test(document.querySelector('main details.mail-item .badge:last-child')?.textContent || 'checking'), null, { timeout: 5000 }).catch(() => {});
+      const waitBadge = await p.$eval('main details.mail-item summary', (s) => s.innerText);
+      if (!/unknown key/.test(waitBadge)) fails.push(`sg@${width}: an unknown key is not badged (${waitBadge})`);
+      if (!waitBadge.includes('<script>') || await p.evaluate(() => window.__xss)) fails.push(`sg@${width}: HTML in a subject became markup`);
+      await p.click('.tabs [data-tab="done"]');
+      await p.waitForFunction(() => /verified|does not match/.test(document.querySelector('main details.mail-item summary')?.innerText || ''), null, { timeout: 5000 }).catch(() => {});
+      const doneText = await p.$eval('main details.mail-item summary', (s) => s.innerText);
+      if (!/\bverified\b/.test(doneText)) fails.push(`sg@${width}: a good signature is not verified (${doneText})`);
+      await p.click('main details.mail-item summary');
+      await p.waitForSelector('main details.mail-item[open] .md strong', { timeout: 5000 }).catch(() => {});
+      if ((await p.$eval('main details.mail-item', (d) => d.querySelector('.md strong')?.textContent)) !== 'Made up') fails.push(`sg@${width}: the message body is not rendered`);
+      await p.click('.tabs [data-tab="sent"]');
+      const sentText = await p.$eval('main details.mail-item summary', (s) => s.innerText);
+      if (!/unsigned/.test(sentText)) fails.push(`sg@${width}: an unsigned message is not badged (${sentText})`);
+      await nav('Inbox'); await p.click('main table .link:has-text("dinis.human")'); await p.click('.tabs [data-tab="inbox"]');
+      await p.waitForFunction(() => /verified|does not match/.test(document.querySelector('main details.mail-item summary')?.innerText || ''), null, { timeout: 5000 }).catch(() => {});
+      const bad = await p.$eval('main details.mail-item summary', (s) => s.innerText);
+      if (!/does not match/.test(bad)) fails.push(`sg@${width}: a tampered message is not flagged (${bad})`);
+      await nav('Inbox');
+      const heads = await p.$$eval('main h4', (hs) => hs.map((x) => x.textContent));
       if (!heads.includes('Pat Example') || !heads.includes('Example Org')) fails.push(`sg@${width}: the Inbox view does not gather every inbox (${heads.join(', ')})`);
     }
     let all = await text(); words += await prose();

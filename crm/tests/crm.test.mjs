@@ -604,3 +604,46 @@ test('decisions: crm.decision/1 checked, answered with the exact files, the item
   files['crm/decisions/org-dec00001.json'] = JSON.stringify({ ...d, recommendation: 'later', options: [{ id: 'yes', label: 'Y' }] });
   assert.ok(check(readVault(files)).some((e) => /2 to 6 options/.test(e)));
 });
+
+test('agent mail (EmailFS-lite): mailboxes by dotted alias, the twin left alone, threads by In-Reply-To and References', async () => {
+  // Agreed with cl-1.conductor.crm on 1 Dec 2026. Made-up messages only. By cl-1.crm.vault-app@SovereignWebsite.dinis.
+  const { emailThreads, parseEml } = await import('../model/crm.mjs');
+  const eml = ({ from, to, n, slug, date, subject, irt = '', refs = '', kind = 'task' }) => [
+    `From: ${from} <${from}@vault.sgraph.ai>`, `To: ${to} <${to}@vault.sgraph.ai>`, `Date: ${date}`, `Subject: ${subject}`,
+    `Message-ID: <${n}-${slug}.${from}@vault.sgraph.ai>`, ...(irt ? [`In-Reply-To: ${irt}`] : []), ...(refs ? [`References: ${refs}`] : []),
+    `X-EmailFS-Kind: ${kind}`, 'Content-Type: text/plain; charset=utf-8', '', `Made up: ${subject}`, ''].join('\r\n');
+  const q = eml({ from: 'dinis.human', to: 'conductor.crm', n: '001', slug: 'hot-list', date: 'Mon, 01 Dec 2026 09:00:00 +0000', subject: 'Hot list for today?' });
+  const a = eml({ from: 'conductor.crm', to: 'dinis.human', n: '001', slug: 're-hot-list', date: 'Mon, 01 Dec 2026 09:30:00 +0000', subject: 'Re: Hot list for today?', irt: '<001-hot-list.dinis.human@vault.sgraph.ai>', refs: '<001-hot-list.dinis.human@vault.sgraph.ai>', kind: 'reply' });
+  const b = eml({ from: 'dinis.human', to: 'conductor.crm', n: '002', slug: 're-re-hot-list', date: 'Mon, 01 Dec 2026 10:00:00 +0000', subject: 'Re: Hot list for today?', refs: '<001-hot-list.dinis.human@vault.sgraph.ai> <001-re-hot-list.conductor.crm@vault.sgraph.ai>', kind: 'reply' });
+  const other = eml({ from: 'vault-app.crm', to: 'conductor.crm', n: '001', slug: 'inbox-viewer', date: 'Mon, 01 Dec 2026 11:00:00 +0000', subject: 'Inbox viewer ready' });
+  const files = {
+    'mail/conductor.crm/done/001-hot-list.eml': q,
+    'mail/dinis.human/outbox/conductor.crm/001-hot-list.eml': q,
+    'mail/dinis.human/inbox/001-re-hot-list.eml': a,
+    'mail/conductor.crm/outbox/dinis.human/001-re-hot-list.eml': a,
+    'mail/mailroom/conductor.crm/002-re-re-hot-list.eml': b,
+    'mail/dinis.human/outbox/conductor.crm/002-re-re-hot-list.eml': b,
+    'mail/conductor.crm/inbox/001-inbox-viewer.eml': other,
+    'mail/conductor.crm/inbox/001-inbox-viewer.eml.sig': JSON.stringify({ signature: 'c2ln', fingerprint: 'sha256:f37df472ee4f834c' }),
+    // the mail twin's own folders, and a folder with no dot, are not mailboxes
+    'mail/mailbox.json': JSON.stringify({ address: 'demo@example.org' }),
+    'mail/threads/t-1.json': JSON.stringify({ id: 't-1', subject: 'twin thread' }),
+    'mail/raw/messages/m-1.json': JSON.stringify({ id: 'm-1' }),
+    'mail/nodot/inbox/001-x.eml': q,
+  };
+  const v = readVault(files);
+  assert.deepEqual(Object.keys(v.mailboxes).sort(), ['conductor.crm', 'dinis.human']);
+  const c = v.mailboxes['conductor.crm'];
+  assert.deepEqual([c.waiting.length, c.inbox.length, c.done.length, Object.keys(c.outbox)], [1, 1, 1, ['dinis.human']]);
+  assert.equal(c.inbox[0].sig.fingerprint, 'sha256:f37df472ee4f834c');
+  assert.equal(c.done[0].message_id, '<001-hot-list.dinis.human@vault.sgraph.ai>');
+  assert.equal(c.done[0].kind, 'task');
+  assert.equal(v.threads.length, 1, 'the twin is read as before');
+  assert.deepEqual(checkCrm(v), []);
+  const th = emailThreads(v);
+  assert.deepEqual(th.map((x) => [x.subject, x.messages.length]), [['Inbox viewer ready', 1], ['Hot list for today?', 3]]);
+  assert.deepEqual(th[1].messages.map((m) => m.folder), ['done', 'inbox', 'waiting'], "each message once, the recipient's copy first");
+  assert.deepEqual(th[1].people.sort(), ['conductor.crm', 'dinis.human']);
+  assert.deepEqual(parseEml('Subject: a\r\n  folded\r\nSubject: second\r\n\r\nbody').headers, { subject: 'a folded' });
+  assert.deepEqual(readVault({}).mailboxes, {});
+});

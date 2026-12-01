@@ -56,6 +56,7 @@ details summary{cursor:pointer;color:var(--mute);font-size:13px}
 input[type=search]{font:inherit;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);width:100%;max-width:340px;margin-bottom:10px}
 .md h4,.md h5,.md h6{margin:12px 0 6px}.md p{margin:0 0 10px}.md blockquote{margin:0 0 10px;padding-left:10px;border-left:3px solid var(--line);color:var(--mute)}.md code{background:var(--chip);padding:0 4px;border-radius:4px}details.note-doc summary{color:var(--ink);font-weight:600}
 .thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin-bottom:10px}.thumb{margin:0;background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden}.thumb img,.thumb .ph{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:var(--chip)}.thumb .ph{display:flex;align-items:center;justify-content:center;color:var(--mute);font-size:13px}.thumb figcaption{padding:6px 8px;font-size:13px;overflow-wrap:anywhere}details.inbox-item summary{color:var(--ink)}details.inbox-item .when{color:var(--mute);font-size:13px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}.tabs button{font:inherit;font-size:14px;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:6px;padding:4px 10px;cursor:pointer}.tabs button[aria-selected=true]{background:var(--chip);border-color:var(--accent)}.tabs .n{margin-left:4px;opacity:.7;font-size:12px}.badge.ok{background:var(--chip);color:var(--ok)}details.mail-item summary,details.thread summary{color:var(--ink)}details.mail-item .when{color:var(--mute);font-size:13px}
 footer{padding:16px;color:var(--mute);font-size:12.5px;text-align:center}
 @media (max-width:560px){header h1{font-size:20px}dl.kv{grid-template-columns:1fr}dl.kv dt{margin-top:6px}
  .tw{background:none;border:0;overflow:visible}
@@ -81,6 +82,8 @@ const CRM = (() => {
 })();
 // A made-up demo, used only when the page is opened outside a vault. Never real data.
 const DEMO = /*__DEMO__*/{};
+// The team's published signing keys (team/keys/*.json), inlined at build time: { agent, fp, spki } for the signature badge.
+const KEYS = /*__KEYS__*/[];
 
 // ---------- reading the vault ----------
 const READ_PREFIXES = ['manifest.json', 'crm/', 'orgs/', 'people/', 'drafts/', 'sent/', 'mail/mailbox.json', 'mail/threads/', 'mail/raw/messages/', 'mail/clean/messages/'];
@@ -110,7 +113,8 @@ async function readSome(paths, onProgress) {
   await Promise.all(Array.from({ length: 8 }, worker));
   return files;
 }
-const wanted = (p) => READ_PREFIXES.some((x) => (x.endsWith('/') ? p.startsWith(x) && p.endsWith('.json') : p === x)) && !/^people\/[^/]+\/(?!person\.json$)/.test(p) && !/^orgs\/[^/]+\/(?!org\.json$)/.test(p);
+const isMail = (p) => /^mail\/[^/]+\/.+\.eml(\.sig)?$/.test(p);
+const wanted = (p) => isMail(p) || READ_PREFIXES.some((x) => (x.endsWith('/') ? p.startsWith(x) && p.endsWith('.json') : p === x)) && !/^people\/[^/]+\/(?!person\.json$)/.test(p) && !/^orgs\/[^/]+\/(?!org\.json$)/.test(p);
 
 // Folders per person and company (agreed with cl-1.conductor.crm, 1 Dec 2026): the model reads people/<id>.json or
 // people/<id>/person.json, and orgs/<id>.json or orgs/<id>/org.json (the folder wins); their notes, files and inbox
@@ -301,6 +305,80 @@ function inboxPanel(list) {
   return h('div', {}, [...list].sort((a, b) => b.name.localeCompare(a.name)).map(inboxItem));
 }
 
+// ---------- agent mail (EmailFS-lite): mailboxes, threads, signature badges ----------
+const b64bytes = (b) => Uint8Array.from(atob(b), (c) => c.charCodeAt(0));
+const keyCache = new Map(), sigCache = new Map();
+async function verifySig(m) {
+  if (!m.sig) return { state: 'unsigned' };
+  if (sigCache.has(m.path)) return sigCache.get(m.path);
+  const k = KEYS.find((x) => x.fp === m.sig.fingerprint);
+  let r;
+  if (!k) r = { state: 'unknown', fp: m.sig.fingerprint };
+  else if (!(window.crypto && crypto.subtle)) r = { state: 'nocheck', who: k.agent, fp: k.fp };
+  else {
+    try {
+      let key = keyCache.get(k.fp);
+      if (!key) { key = await crypto.subtle.importKey('spki', b64bytes(k.spki), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']); keyCache.set(k.fp, key); }
+      const ok = await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, key, b64bytes(m.sig.signature), new TextEncoder().encode(RAWTEXT[m.path] || ''));
+      r = ok ? { state: 'verified', who: k.agent, fp: k.fp } : { state: 'bad', who: k.agent, fp: k.fp };
+    } catch (e) { r = { state: 'bad', fp: m.sig.fingerprint, why: e.message }; }
+  }
+  sigCache.set(m.path, r);
+  return r;
+}
+function sigBadge(m) {
+  const b = h('span', { class: 'badge' }, m.sig ? 'checking…' : 'unsigned');
+  if (m.sig) verifySig(m).then((r) => {
+    const t = { verified: ['verified', 'ok', `Signed by ${r.who} (${r.fp})`], bad: ['signature does not match', 'bad', `Claims ${r.who || r.fp}${r.why ? ': ' + r.why : ''}`], unknown: ['unknown key', 'warn', `Key ${r.fp} is not one of the team's published keys`], nocheck: ['cannot check here', 'warn', `Claims ${r.who}; this browser page has no WebCrypto`], unsigned: ['unsigned', '', ''] }[r.state];
+    b.textContent = t[0]; b.className = 'badge ' + t[1]; if (t[2]) b.title = t[2];
+  });
+  return b;
+}
+const alias = (a) => String(a || '').replace(/\s*<[^>]*>\s*$/, '').trim();
+function mailItem(m) {
+  const body = h('div', {});
+  const d = h('details', { class: 'mail-item card' },
+    h('summary', {}, h('span', { class: 'when' }, m.time ? new Date(m.time).toISOString().slice(0, 16).replace('T', ' ') : m.date), ' ',
+      h('strong', {}, unsecret(m.subject || '(no subject)')), h('span', { class: 'note' }, ` ${alias(m.from)} → ${alias(m.to)}`), ' ', m.kind ? h('span', { class: 'badge' }, m.kind) : null, ' ', sigBadge(m)),
+    body);
+  d.addEventListener('toggle', () => {
+    if (!d.open || body.childNodes.length) return;
+    body.append(kv([['From', unsecret(m.from)], ['To', unsecret(m.to)], ['Date', m.date], ['Priority', m.priority], ['Agent', m.from_alias && unsecret(m.from_alias)], ['Message-ID', m.message_id && h('span', { class: 'mono' }, m.message_id)], ['In reply to', m.in_reply_to && h('span', { class: 'mono' }, m.in_reply_to)], ['File', h('span', { class: 'mono' }, m.path)]]),
+      m.multipart ? h('p', { class: 'note' }, 'A multipart message: open it in the vault browser for its parts.') : markdown(m.body));
+  });
+  return d;
+}
+function mailList(list, empty) {
+  if (!list.length) return h('p', { class: 'note' }, empty);
+  return h('div', {}, [...list].sort((a, b) => (b.time ?? 0) - (a.time ?? 0) || b.name.localeCompare(a.name)).map(mailItem));
+}
+function tabs(items, start) {
+  const bar = h('div', { class: 'tabs', role: 'tablist' }), pane = h('div', {});
+  let cur = start;
+  const draw = () => { bar.replaceChildren(...items.map(([id, label, n]) => h('button', { type: 'button', role: 'tab', 'aria-selected': id === cur ? 'true' : 'false', 'data-tab': id, onclick: () => { cur = id; draw(); } }, label, h('span', { class: 'n' }, n)))); pane.replaceChildren(items.find((x) => x[0] === cur)[3]()); };
+  draw();
+  return h('div', {}, bar, pane);
+}
+function mailboxView(a) {
+  const b = V.mailboxes[a];
+  if (!b) return h('p', { class: 'msg bad' }, `No mailbox ${a}.`);
+  const sent = Object.values(b.outbox).flat();
+  return h('div', {}, h('h2', {}, a),
+    tabs([
+      ['waiting', 'Waiting', b.waiting.length, () => mailList(b.waiting, 'Nothing waiting to be taken.')],
+      ['inbox', 'Inbox', b.inbox.length, () => mailList(b.inbox, 'The inbox is empty.')],
+      ['done', 'Done', b.done.length, () => mailList(b.done, 'Nothing done yet.')],
+      ['sent', 'Sent', sent.length, () => mailList(sent, 'Nothing sent.')],
+    ], b.waiting.length ? 'waiting' : 'inbox'));
+}
+function threadsView() {
+  const th = CRM.emailThreads(V);
+  if (!th.length) return h('p', { class: 'note' }, 'No conversations.');
+  return h('div', {}, th.map((t) => h('details', { class: 'thread card' },
+    h('summary', {}, h('strong', {}, unsecret(t.subject || '(no subject)')), h('span', { class: 'note' }, ` ${t.messages.length} message${t.messages.length === 1 ? '' : 's'} · ${t.people.join(', ')}`)),
+    t.messages.map(mailItem))));
+}
+
 // ---------- state and routing (in-page; never assigns location.hash) ----------
 let NOW = Date.now(), V = null, ALL = [], FOLDERS = {}, ORG_FOLDERS = {}, ERRORS = [], DEMO_MODE = false, route = { view: 'overview' }, trail = [];
 const byId = (list, id, key = 'id') => list.find((x) => x[key] === id) || null;
@@ -322,7 +400,7 @@ const VIEWS = [
   ['keys', 'Keys', () => (V.keys || []).length],
   ['onboarding', 'Onboarding', () => (V.onboarding || []).length],
   ['drafts', 'Drafts', () => (V.outbox || []).length + (V.drafts || []).length],
-  ['inbox', 'Inbox', () => inboxes().reduce((n, x) => n + x.items.length, 0)],
+  ['inbox', 'Inbox', () => inboxes().reduce((n, x) => n + x.items.length, 0) + Object.values(V.mailboxes || {}).reduce((n, b) => n + b.waiting.length + b.inbox.length, 0)],
   ['files', 'All files', () => ALL.length],
 ];
 // The menu from the vault's manifest (manifest.sections, the CRM site's ids; CRM.sectionsFor). Only when the vault lists
@@ -343,7 +421,7 @@ function menu() {
   return { main, more };
 }
 function renderNav() {
-  const all = [...VIEWS], top = all.some(([id]) => id === route.view) ? route.view : { person: 'people', org: 'orgs', file: 'files', draft: 'drafts', checks: 'overview' }[route.view];
+  const all = [...VIEWS], top = all.some(([id]) => id === route.view) ? route.view : { person: 'people', org: 'orgs', file: 'files', draft: 'drafts', checks: 'overview', mailbox: 'inbox' }[route.view];
   const btn = ([id, name, n]) => { const c = n(); return h('button', { type: 'button', 'data-view': id, 'aria-current': id === top ? 'page' : null, onclick: () => { trail = []; route = { view: id }; render(); } }, name, c != null ? h('span', { class: 'n' }, c) : null); };
   const { main, more } = menu();
   document.getElementById('nav').replaceChildren(...main.map(btn), ...(more.length ? [h('span', { class: 'more' }, 'More'), ...more.map(btn)] : []));
@@ -456,10 +534,16 @@ const VIEW_FNS = {
       o.sent ? [h('h3', {}, 'Sent'), h('div', { class: 'card' }, kv([['Sent at', when(o.sent.sent_at)], ['Approved by key', h('span', { class: 'mono' }, o.sent.approved_by_key || '')], ['Simulation', o.sent.simulation ? 'yes' : '']]), raw(o.sent, 'Raw send record'))] : null);
   },
   inbox() {
-    const boxes = inboxes();
-    return h('div', {}, h('h2', {}, 'Inbox'), h('p', { class: 'note' }, "Every person's and company's inbox, newest first."),
-      boxes.length ? boxes.map((b) => [h('h3', {}, b.kind === 'person' ? toPerson(b.id) : toOrg(b.id)), inboxPanel(b.items)]) : h('p', { class: 'note' }, 'Nothing in any inbox.'));
+    const boxes = inboxes(), names = Object.keys(V.mailboxes || {}).sort();
+    const count = (b) => b.waiting.length + b.inbox.length;
+    return h('div', {}, h('h2', {}, 'Inbox'),
+      names.length ? [h('h3', {}, 'Agent mail'), h('p', { class: 'note' }, 'EmailFS mailboxes in this vault. Waiting: sent, not yet taken. Signatures are checked against the team\'s published keys.'),
+        table([['Mailbox', (a) => link(a, () => go({ view: 'mailbox', id: a }))], ['Waiting', (a) => String(V.mailboxes[a].waiting.length)], ['Inbox', (a) => String(V.mailboxes[a].inbox.length)], ['Done', (a) => String(V.mailboxes[a].done.length)], ['Sent', (a) => String(Object.values(V.mailboxes[a].outbox).flat().length)]], names.sort((x, y) => count(V.mailboxes[y]) - count(V.mailboxes[x]) || x.localeCompare(y))),
+        h('h3', {}, 'Conversations'), threadsView()] : null,
+      h('h3', {}, 'People and companies'),
+      boxes.length ? boxes.map((b) => [h('h4', {}, b.kind === 'person' ? toPerson(b.id) : toOrg(b.id)), inboxPanel(b.items)]) : h('p', { class: 'note' }, "Nothing in anyone's inbox folder."));
   },
+  mailbox({ id }) { return mailboxView(id); },
   files() {
     let q = '';
     const box = h('div', {});
@@ -508,7 +592,7 @@ async function start() {
   if (hasSg()) {
     setSub('Listing the vault…');
     ALL = await listAll();
-    const paths = ALL.map((f) => f.path).filter(wanted);
+    const paths = ALL.filter((f) => wanted(f.path) && !(f.size != null && f.size > 5 * 1024 * 1024)).map((f) => f.path);
     setSub(`Reading ${paths.length} records…`);
     files = await readSome(paths, (d, n) => setSub(`Reading records… ${d} of ${n}`));
   } else {

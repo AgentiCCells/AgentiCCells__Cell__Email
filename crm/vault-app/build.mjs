@@ -4,7 +4,8 @@
 // The demo comes from crm/site/demo/twin.json (synthetic, generator seed 20261123), mail included so follow-ups work, plus a few
 // made-up actions, a key, an outbox draft and its approval, so every viewer has something to show.
 // By cl-1.crm.vault-app@SovereignWebsite.dinis, 2026-12-01. Apache-2.0.
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -14,6 +15,18 @@ export function inlineModel(src) {
   if (/^\s*import\s/m.test(src)) throw new Error('crm.mjs must have no imports to be inlined');
   const names = [...src.matchAll(/^export\s+(?:async\s+)?(?:function\*?|const|let|class)\s+([A-Za-z_$][\w$]*)/gm)].map((m) => m[1]);
   return src.replace(/^export\s+/gm, '') + `\nreturn { ${names.join(', ')} };\n`;
+}
+
+// The team's published signing keys, for the vault app's signature badge: public halves only, from team/keys/*.json.
+export function teamKeys() {
+  const dir = join(ROOT, 'team/keys');
+  return readdirSync(dir).filter((n) => n.endsWith('.json')).sort().map((n) => JSON.parse(readFileSync(join(dir, n), 'utf8'))).filter((k) => k.sign && k.signing_fingerprint).map((k) => {
+    if (/PRIVATE/.test(JSON.stringify(k))) throw new Error(`${k.label}: holds a private part`);
+    const spki = k.sign.replace(/-----[^-]+-----|\s/g, '');
+    const fp = 'sha256:' + createHash('sha256').update(Buffer.from(spki, 'base64')).digest('hex').slice(0, 16);
+    if (fp !== k.signing_fingerprint) throw new Error(`${k.label}: signing fingerprint does not match its key`);
+    return { agent: k.agent || k.label, fp, spki };
+  });
 }
 
 export function demoFiles() {
@@ -39,8 +52,9 @@ export function buildVaultApp(out = join(ROOT, 'crm/_build/vault-app')) {
   const tpl = readFileSync(join(ROOT, 'crm/vault-app/app.html'), 'utf8');
   const model = inlineModel(readFileSync(join(ROOT, 'crm/model/crm.mjs'), 'utf8'));
   const demo = JSON.stringify(demoFiles()).replaceAll('</', '<\\/');
-  if (!tpl.includes('/*__MODEL__*/') || !tpl.includes('/*__DEMO__*/{}')) throw new Error('app.html lost its placeholders');
-  const html = tpl.replace('/*__MODEL__*/', () => model).replace('/*__DEMO__*/{}', () => '/*__DEMO__*/' + demo);
+  if (!tpl.includes('/*__MODEL__*/') || !tpl.includes('/*__DEMO__*/{}') || !tpl.includes('/*__KEYS__*/[]')) throw new Error('app.html lost its placeholders');
+  const keys = JSON.stringify(teamKeys());
+  const html = tpl.replace('/*__MODEL__*/', () => model).replace('/*__DEMO__*/{}', () => '/*__DEMO__*/' + demo).replace('/*__KEYS__*/[]', () => '/*__KEYS__*/' + keys);
   mkdirSync(out, { recursive: true });
   writeFileSync(join(out, 'index.html'), html);
   writeFileSync(join(out, 'app.json'), JSON.stringify({ entry: 'index.html', present: true, auto_open: true, title: 'CRM vault', hud: { mode: 'minimal' }, permissions: {} }, null, 2) + '\n');
