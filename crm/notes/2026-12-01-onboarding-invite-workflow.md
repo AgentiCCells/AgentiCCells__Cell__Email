@@ -27,7 +27,7 @@ Why the key check in step 4 matters: the public key is safe to send, but whoever
 
 ## 2. The invite messages (drafts; a person sends them)
 
-Placeholders in braces. The inviter fills them; none go into the repository. Updated 1 Dec 2026 to the live links cl-1.conductor.crm built (work/crm.dev.a 5f9221c).
+Placeholders in braces. The inviter fills them; none go into the repository. Matched to the page wording of v0.1.99 (cl-1.crm.sherpa recheck 03). Updated 1 Dec 2026 to the live links cl-1.conductor.crm built (work/crm.dev.a 5f9221c).
 
 The invite link: `https://crm.tool.sovereignweb.site/app/#/me?invite={case id}&by={inviter first name}&wa={inviter WhatsApp number, digits only}` for WhatsApp, or `...&mail={inviter email}` for email. The fragment never reaches a server. With it, the page names the inviter and its "Send on WhatsApp" or "Send by email" button opens a reply to them with the key text and case id filled in.
 
@@ -36,9 +36,9 @@ The invite link: `https://crm.tool.sovereignweb.site/app/#/me?invite={case id}&b
 > Hi {first name}, I'd like to give you access to our CRM vault "{vault name}". It takes about two minutes, and nothing secret is sent here. Do all of this on the phone you will use the CRM on.
 >
 > 1. Open this link on the phone you'll use for the CRM: {invite link}
-> 2. Type your name and tap Log in. If it offers Face ID, Touch ID or Windows Hello, say yes. (If it says it could not copy the picture, ignore that.)
+> 2. Type your name and tap Log in. If it offers Face ID, Touch ID or Windows Hello, say yes.
 > 3. Tap "Send on WhatsApp". If WhatsApp asks which chat, choose me ({inviter first name}), then press send. It sends me your public key, which is fine to share.
-> 4. I'll send back a link made for that phone's browser. Tap it on the same phone and the vault appears.
+> 4. I'll send you a link back. Tap it on this same phone and the vault opens. (If the link looks cut short, tell me and I'll send it again.)
 >
 > Please use the same browser both times: your key lives only in that browser. Any trouble, just reply here.
 
