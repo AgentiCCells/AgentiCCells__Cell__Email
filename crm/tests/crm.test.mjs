@@ -461,6 +461,35 @@ test('hot list: case ids, nine stages, who waits, overdue then Dinis then longes
   void o2;
 });
 
+test('member track: invited, key-in, sealed, opened; a case keeps its track; opened leaves the hot list; checks (cl-1.crm.onboarding, 1 Dec 2026)', async () => {
+  const { onboardingFile, hotList, MEMBER_STAGES } = await import('../model/crm.mjs');
+  const base = withCrm(twin()), v = readVault(base), at = iso(NOW);
+  assert.deepEqual(MEMBER_STAGES.map((s) => s.id), ['invited', 'key-in', 'sealed', 'opened', 'paused']);
+  assert.throws(() => onboardingFile(v, 'case-eeeeee', { stage: 'qr-sent', track: 'member', by: 'me', at }), /unknown stage qr-sent on the member track/);
+  assert.throws(() => onboardingFile(v, 'case-eeeeee', { stage: 'invited', track: 'guest', by: 'me', at }), /track must be/);
+  const put = (files, recs) => { for (const r of recs) files[r.path] = r.text; return files; };
+  const f = { ...base };
+  put(f, onboardingFile(v, 'case-aaaaaa', { stage: 'qr-sent', by: 'me', at: iso(NOW - 3 * DAY) }));
+  put(f, onboardingFile(v, 'case-eeeeee', { stage: 'invited', track: 'member', by: 'me', at: iso(NOW - 2 * DAY) }));
+  put(f, onboardingFile(v, 'case-ffffff', { stage: 'opened', track: 'member', by: 'me', at: iso(NOW - 1 * DAY) }));
+  const w = readVault(f);
+  assert.deepEqual(checkCrm(w), []);
+  // The track is kept without being named again, the stage's usual wait applies, and no name is written.
+  const [keyIn] = onboardingFile(w, 'case-eeeeee', { stage: 'key-in', by: 'me', at });
+  assert.equal(keyIn.record.track, 'member'); assert.equal(keyIn.record.waits, 'keeper'); assert.ok(!('name' in keyIn.record));
+  assert.throws(() => onboardingFile(w, 'case-eeeeee', { stage: 'uploads-in', by: 'me', at }), /unknown stage/);
+  assert.throws(() => onboardingFile(w, 'case-aaaaaa', { stage: 'invited', track: 'member', by: 'me', at }), /keeps its track/);
+  // A site owner's case has no track field, as before.
+  assert.ok(!('track' in JSON.parse(f['crm/onboarding/case-aaaaaa.json'])));
+  const m = hotList(w, NOW, 'member');
+  assert.deepEqual(m.rows.map((r) => r.case), ['case-eeeeee']); assert.equal(m.opened, 1); assert.equal(m.rows[0].stage_name, 'Invited');
+  assert.deepEqual(m.stages.map((s) => [s.id, s.count]), [['invited', 1], ['key-in', 0], ['sealed', 0]]);
+  assert.deepEqual(hotList(w, NOW, 'site').rows.map((r) => r.case), ['case-aaaaaa']);
+  assert.deepEqual(hotList(w, NOW).rows.map((r) => r.case).sort(), ['case-aaaaaa', 'case-eeeeee']);
+  const bad = readVault({ ...f, 'crm/onboarding/case-999999.json': JSON.stringify({ schema: 'crm.onboarding/1', case: 'case-999999', track: 'member', stage: 'live', waits: 'owner', since: at }) });
+  assert.deepEqual(checkCrm(bad).filter((e) => e.startsWith('onboarding case-999999')), ['onboarding case-999999: unknown stage live']);
+});
+
 test('import: a row naming a person with no email adds nothing, not even the company (c.crm.flows, 29 Nov 2026)', async () => {
   const { importFiles } = await import('../model/crm.mjs');
   const v = readVault(withCrm(twin())), at = '2026-11-29T12:00:00Z';
