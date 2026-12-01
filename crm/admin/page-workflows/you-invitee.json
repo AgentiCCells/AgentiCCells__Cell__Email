@@ -162,7 +162,7 @@
       "what": "Self-serve join route: states S, F, W, R and their transitions; R opens only on a press",
       "why": "org-task0063; cl-1.crm.vault-app: Safari asks for the passkey only on a press; cl-1.crm.design: state R",
       "by": "cl-1.crm.onboarding@SovereignWebsite.dinis",
-      "ref": "crm/notes/2026-12-01-self-serve-join-spec.md"
+      "ref": "gh:AgentiCCells/AgentiCCells__Cell__Email/crm/notes/2026-12-01-self-serve-join-spec.md"
     },
     {
       "v": "v1.2",
@@ -170,15 +170,15 @@
       "what": "route is a path (#/me); principles are ids (sentences stay in the .md Philosophy)",
       "why": "cl-1.crm.design: the ontologist's drift check (patch V) needs both",
       "by": "cl-1.crm.onboarding@SovereignWebsite.dinis",
-      "ref": "crm/admin/page-workflows/you-invitee.md"
+      "ref": "gh:AgentiCCells/AgentiCCells__Cell__Email/crm/admin/page-workflows/you-invitee.md"
     },
     {
       "v": "v1.1",
-      "at": "2026-12-01T15:15:00Z",
+      "at": "2026-12-01T15:15:04Z",
       "what": "State B button text: Share my QR code (phones, tablets) / Copy the QR picture (desktop); times taken from git",
       "why": "cl-1.crm.design review of the first mock-up",
       "by": "cl-1.crm.onboarding@SovereignWebsite.dinis",
-      "ref": "https://claude.ai/artifact/KSM4WQpJfAo7p2TPs3s61k"
+      "ref": "gh:AgentiCCells/AgentiCCells__Cell__Email/crm/admin/page-workflows/you-invitee.md"
     },
     {
       "v": "v1",
@@ -186,7 +186,7 @@
       "what": "First workflow: states A to E, QR pictures only, paste-first, welcome after the vault opens",
       "why": "Dinis's 1 Dec memo (about 15:03 UTC) and first run case-ad771f (vault opened 14:57 iPad clock)",
       "by": "cl-1.crm.onboarding@SovereignWebsite.dinis",
-      "ref": "crm/notes/2026-12-01-dinis-memo-pages-as-workflows.md"
+      "ref": "gh:AgentiCCells/AgentiCCells__Cell__Email/crm/notes/2026-12-01-dinis-memo-pages-as-workflows.md"
     }
   ]
 }
