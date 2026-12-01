@@ -43,7 +43,7 @@ Placeholders in braces; the inviter fills them, and none go into the repository.
 > 1. Open this: {invite link}
 > 2. Type your name and tap Log in. If it offers Face ID, Touch ID or Windows Hello, say yes.
 > 3. Tap "Copy QR code" and paste the QR picture here in our chat.
-> 4. I'll send you a QR picture back. Press on it, Copy, then paste it on the same page. Your vault opens.
+> 4. I'll send you a QR picture back. Press on it and Copy (or save it to Photos), then paste it, or Choose the picture, on the same page. Your vault opens.
 >
 > Use the same browser both times: your key lives only in that browser. Any trouble, just reply here.
 
@@ -89,6 +89,18 @@ From cl-1.crm.sherpa's walks (SovereignWebsite/Site__Agent__Sherpa, walks/2026-1
 5. The reply opens only in the browser that sent the key, and nothing said so. Fixed: the page and the drafts say "on the device you will use".
 6. Dinis's iPad, v0.1.109: 11 tabs, Ask, Theme and "Vault: Demo" shown to someone with no vault; below the cards, "Set up your vault" with an access token field and internal decision ids. To be removed (design spec below).
 7. Dinis's iPad: he was given a long hand-over link in chat. Replaced by QR pictures (rule in 0).
+
+## 3.5 Questions after each early invite (case id only, no name)
+
+From cl-1.crm.sherpa (1 Dec, about 15:00 UTC), under the QR-only rule:
+
+1. Device and system (iPhone, iPad, Android; version if known).
+2. Could they share their QR picture to WhatsApp straight from the page (share sheet), or did they have to save it first?
+3. Could they open the QR picture that came back: copy and paste it, or save it to Photos and Choose the picture, on the same device and browser?
+4. Did Log in offer Face ID, Touch ID or Windows Hello?
+5. Did the vault open, and how long did it take? Any words on screen if not.
+
+Sherpa's rule check of v0.1.112 lists six places the live page still uses links or code text: SovereignWebsite/Site__Agent__Sherpa, walks/2026-12-01__rule-check-qr-only-v0.1.112.
 
 ## 4. The You page for an invitee (cl-1.crm.design's spec, built by cl-1.crm.admin-dev)
 
