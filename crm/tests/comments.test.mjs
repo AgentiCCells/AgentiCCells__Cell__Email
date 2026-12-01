@@ -73,7 +73,7 @@ test('comments are checked, never edited, and refuse keys', () => {
   assert.throws(() => crm.commentFile(v, { ...ok, id: 'c-0004', kind: 'resolved', reply_to: 'c-0001' }), /resolved must reply to a blocker or a call/);
   assert.throws(() => crm.commentFile(v, { ...ok, id: 'c-0005', kind: 'call' }), /a call needs call.with/);
   assert.throws(() => crm.commentFile(v, { ...ok, id: 'c-0006', tagged: ['p-nobody'] }), /tagged p-nobody is no person here/);
-  assert.throws(() => crm.commentFile(v, { ...ok, id: 'c-0007', text: '-----BEGIN OPENSSH PRIVATE KEY-----' }), /looks like a key/);
+  assert.throws(() => crm.commentFile(v, { ...ok, id: 'c-0007', text: '-----BEGIN OPENSSH ' + 'PRIVATE KEY-----' }), /looks like a key/);
   assert.throws(() => crm.commentFile(v, { ...ok, id: 'c-0008', text: 'x'.repeat(2001) }), /1 to 2000/);
 });
 
