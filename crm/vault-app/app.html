@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CRM vault</title>
+<!-- The CRM vault as an app: opened from the vault itself (SG/Vault "Open as App"), it reads the vault's own files
+     through window.sg and shows a viewer for every record type. Read-only: it writes nothing. Everything is inline
+     (the vault HTML authoring contract). Built by crm/vault-app/build.mjs, which inlines crm/model/crm.mjs so this page
+     and the CRM tool site read a vault the same way. By cl-1.crm.vault-app@SovereignWebsite.dinis, 2026-12-01.
+     Code: Apache-2.0. -->
+<style>
+:root{--bg:#f7f6f2;--panel:#fff;--ink:#1b1c1f;--mute:#5d6068;--line:#dedcd5;--accent:#1f5f8b;--accent-ink:#fff;--warn:#8a4b00;--warn-bg:#fff3df;--bad:#9b1c1c;--bad-bg:#fde8e8;--ok:#1d6b3a;--chip:#eef1f4}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#141518;--panel:#1d1f23;--ink:#e9e8e4;--mute:#a3a6ad;--line:#33363c;--accent:#7cb7e0;--accent-ink:#0f1114;--warn:#f0b866;--warn-bg:#3a2a12;--bad:#f3a1a1;--bad-bg:#3b1a1a;--ok:#8fd6a8;--chip:#272a30}}
+:root[data-theme="dark"]{--bg:#141518;--panel:#1d1f23;--ink:#e9e8e4;--mute:#a3a6ad;--line:#33363c;--accent:#7cb7e0;--accent-ink:#0f1114;--warn:#f0b866;--warn-bg:#3a2a12;--bad:#f3a1a1;--bad-bg:#3b1a1a;--ok:#8fd6a8;--chip:#272a30}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{padding:18px 16px 10px;border-bottom:1px solid var(--line);background:var(--panel)}
+header h1{margin:0;font-size:24px;line-height:1.2}
+header .sub{color:var(--mute);font-size:13px;margin-top:4px}
+.badge{display:inline-block;font-size:12px;padding:1px 8px;border-radius:10px;background:var(--chip);color:var(--ink);margin-left:6px;vertical-align:middle}
+.badge.warn{background:var(--warn-bg);color:var(--warn)}
+.badge.bad{background:var(--bad-bg);color:var(--bad)}
+nav{display:flex;flex-wrap:wrap;gap:6px;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--panel);position:sticky;top:0;z-index:2}
+nav button{font:inherit;font-size:14px;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:16px;padding:4px 12px;cursor:pointer}
+nav button[aria-current="page"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+nav button .n{color:inherit;opacity:.7;margin-left:4px;font-size:12px}
+main{padding:16px;max-width:1100px;margin:0 auto}
+h2{font-size:19px;margin:4px 0 12px}
+h3{font-size:16px;margin:18px 0 8px}
+.crumbs{font-size:13px;color:var(--mute);margin-bottom:8px}
+.crumbs button,.link{font:inherit;color:var(--accent);background:none;border:0;padding:0;cursor:pointer;text-align:left;text-decoration:underline;text-underline-offset:2px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;cursor:pointer;text-align:left;font:inherit;color:inherit}
+.stat b{display:block;font-size:22px}
+.stat span{color:var(--mute);font-size:13px}
+.tw{overflow-x:auto;background:var(--panel);border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--mute);font-size:13px;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+td.wrap{overflow-wrap:anywhere}
+dl.kv{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:0}
+dl.kv dt{color:var(--mute)}
+dl.kv dd{margin:0;overflow-wrap:anywhere}
+pre{background:var(--chip);padding:10px;border-radius:6px;overflow:auto;font-size:12.5px;max-height:420px;white-space:pre-wrap;overflow-wrap:anywhere}
+details summary{cursor:pointer;color:var(--mute);font-size:13px}
+.note{font-size:13px;color:var(--mute)}
+.msg{padding:10px 12px;border-radius:6px;margin-bottom:12px}
+.msg.warn{background:var(--warn-bg);color:var(--warn)}
+.msg.bad{background:var(--bad-bg);color:var(--bad)}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px}
+input[type=search]{font:inherit;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);width:100%;max-width:340px;margin-bottom:10px}
+footer{padding:16px;color:var(--mute);font-size:12.5px;text-align:center}
+@media (max-width:560px){header h1{font-size:20px}dl.kv{grid-template-columns:1fr}dl.kv dt{margin-top:6px}}
+</style>
+</head>
+<body>
+<header><h1 id="title">CRM vault</h1><div class="sub" id="sub">Loading…</div></header>
+<nav id="nav" aria-label="Record types"></nav>
+<main id="main"><p class="note">Reading the vault…</p></main>
+<footer>A CRM vault that shows itself: this page lives inside the encrypted vault and reads only the vault's own files. It writes nothing.</footer>
+<script>
+'use strict';
+// The CRM model (crm/model/crm.mjs), inlined at build time.
+const CRM = (() => {
+/*__MODEL__*/
+})();
+// A made-up demo, used only when the page is opened outside a vault. Never real data.
+const DEMO = /*__DEMO__*/{};
+
+// ---------- reading the vault ----------
+const READ_PREFIXES = ['manifest.json', 'crm/', 'orgs/', 'people/', 'drafts/', 'sent/', 'mail/mailbox.json', 'mail/threads/'];
+const norm = (p) => String(p || '').replace(/^\/+/, '');
+const hasSg = () => typeof window.sg !== 'undefined' && window.sg && window.sg.vfs && typeof window.sg.vfs.list === 'function';
+const isDir = (e) => e && (e.dir === true || /dir|folder|tree/i.test(String(e.type || '')) || String(e.path || '').endsWith('/'));
+
+async function listAll() {
+  const out = [], seen = new Set();
+  async function walk(prefix, depth) {
+    if (depth > 12) return;
+    let entries;
+    try { entries = await sg.vfs.list(prefix); } catch (e) { if (prefix === '') { entries = await sg.vfs.list('/'); } else throw e; }
+    for (const e of entries || []) {
+      const p = norm(e.path || (prefix ? prefix.replace(/\/?$/, '/') : '') + e.name).replace(/\/$/, '');
+      if (!p || seen.has(p) || p.startsWith('.vault/') || p.startsWith('.sg_vault/')) continue;
+      seen.add(p);
+      if (isDir(e)) await walk(p + '/', depth + 1); else out.push({ path: p, size: e.size ?? null });
+    }
+  }
+  await walk('', 0);
+  return out;
+}
+async function readSome(paths, onProgress) {
+  const files = {}; let i = 0, done = 0;
+  async function worker() { while (i < paths.length) { const p = paths[i++]; try { files[p] = await sg.vfs.readText(p); } catch (e) { files[p] = null; } if (++done % 20 === 0) onProgress(done, paths.length); } }
+  await Promise.all(Array.from({ length: 8 }, worker));
+  return files;
+}
+const wanted = (p) => READ_PREFIXES.some((x) => (x.endsWith('/') ? p.startsWith(x) && p.endsWith('.json') : p === x));
+
+// Per-person folders (proposal sent to cl-1.conductor.crm, 1 Dec 2026): people/<id>/person.json is the person record;
+// people/<id>/notes, files and inbox are theirs. readVault reads every .json under people/ as a person, so the page
+// passes it only person records (people/<id>.json, or people/<id>/person.json, which wins).
+function prepare(files) {
+  const out = {}, folders = {};
+  for (const [p, t] of Object.entries(files)) {
+    if (t == null) continue;
+    const m = /^people\/([^/]+)\/(.+)$/.exec(p);
+    if (!m) { if (/^people\/[^/]+\.json$/.test(p) && files[p.replace(/\.json$/, '/person.json')] != null) continue; out[p] = t; continue; }
+    if (m[2] === 'person.json') out[`people/${m[1]}.json`] = t;
+  }
+  return { files: out, folders };
+}
+function personFolders(all) {
+  const f = {};
+  for (const { path, size } of all) {
+    const m = /^people\/([^/]+)\/(notes|files|inbox)\/(.+)$/.exec(path);
+    if (m) ((f[m[1]] ||= { notes: [], files: [], inbox: [] })[m[2]]).push({ path, name: m[3], size });
+  }
+  return f;
+}
+
+// ---------- safety: never show a secret ----------
+const HIDE = /^(code|verifier|sig|signature|token|access_token|secret|passphrase|password|private|private_key|vault_key|key_code|read_key|write_key)$/i;
+const SECRET_TEXT = /BEGIN [A-Z ]*PRIVATE KEY|\bk1\.[A-Za-z0-9_-]{60,}|\bm1\.[A-Za-z0-9_-]{60,}/;
+function redact(x) {
+  if (Array.isArray(x)) return x.map(redact);
+  if (x && typeof x === 'object') { const o = {}; for (const [k, v] of Object.entries(x)) o[k] = HIDE.test(k) ? '[hidden]' : redact(v); return o; }
+  if (typeof x === 'string' && SECRET_TEXT.test(x)) return '[hidden]';
+  return x;
+}
+
+// ---------- DOM helpers (vault text goes in as text only, never as HTML) ----------
+function h(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) { if (v == null || v === false) continue; if (k === 'onclick') e.addEventListener('click', v); else if (k === 'class') e.className = v; else e.setAttribute(k, v === true ? '' : v); }
+  for (const k of kids.flat(Infinity)) if (k != null && k !== false) e.append(k instanceof Node ? k : String(k));
+  return e;
+}
+const link = (text, fn) => h('button', { class: 'link', type: 'button', onclick: fn }, text);
+const day = (s) => (s ? String(s).slice(0, 10) : '');
+const when = (s) => (s ? String(s).replace('T', ' ').replace(/:\d\dZ$/, 'Z').replace(/Z$/, ' UTC') : '');
+function table(cols, rows, empty = 'None.') {
+  if (!rows.length) return h('p', { class: 'note' }, empty);
+  return h('div', { class: 'tw' }, h('table', {}, h('thead', {}, h('tr', {}, cols.map((c) => h('th', { scope: 'col' }, c[0])))), h('tbody', {}, rows.map((r) => h('tr', {}, cols.map((c) => h('td', { class: c[2] || '' }, c[1](r))))))));
+}
+function kv(pairs) { return h('dl', { class: 'kv' }, pairs.filter(([, v]) => v != null && v !== '' && !(Array.isArray(v) && !v.length)).map(([k, v]) => [h('dt', {}, k), h('dd', {}, Array.isArray(v) ? v.join(', ') : v instanceof Node ? v : String(v))])); }
+const raw = (rec, label = 'Raw record') => h('details', {}, h('summary', {}, label), h('pre', {}, JSON.stringify(redact(rec), null, 2)));
+
+// ---------- state and routing (in-page; never assigns location.hash) ----------
+let V = null, ALL = [], FOLDERS = {}, ERRORS = [], DEMO_MODE = false, route = { view: 'overview' }, trail = [];
+const byId = (list, id, key = 'id') => list.find((x) => x[key] === id) || null;
+const orgName = (id) => byId(V.orgs, id)?.name || id || '';
+const personName = (id) => byId(V.people, id)?.name || id || '';
+const stageName = (id) => V.stages.find((s) => s.id === id)?.name || id || '';
+const toOrg = (id) => (id ? link(orgName(id), () => go({ view: 'org', id })) : '');
+const toPerson = (id) => (id ? link(personName(id), () => go({ view: 'person', id })) : '');
+function go(r) { trail.push(route); route = r; render(); window.scrollTo(0, 0); }
+function back() { route = trail.pop() || { view: 'overview' }; render(); }
+
+const VIEWS = [
+  ['overview', 'Overview', () => null],
+  ['people', 'People', () => V.people.length],
+  ['orgs', 'Companies', () => V.orgs.length],
+  ['leads', 'Leads', () => V.leads.length],
+  ['actions', 'Actions', () => (V.actions || []).length],
+  ['keys', 'Keys', () => (V.keys || []).length],
+  ['onboarding', 'Onboarding', () => (V.onboarding || []).length],
+  ['drafts', 'Drafts', () => (V.outbox || []).length + (V.drafts || []).length],
+  ['files', 'All files', () => ALL.length],
+];
+function renderNav() {
+  const top = VIEWS.some(([id]) => id === route.view) ? route.view : { person: 'people', org: 'orgs', file: 'files' }[route.view];
+  document.getElementById('nav').replaceChildren(...VIEWS.map(([id, name, n]) => { const c = n(); return h('button', { type: 'button', 'aria-current': id === top ? 'page' : null, onclick: () => { trail = []; route = { view: id }; render(); } }, name, c != null ? h('span', { class: 'n' }, c) : null); }));
+}
+function render() {
+  renderNav();
+  const main = document.getElementById('main');
+  const v = VIEW_FNS[route.view] || VIEW_FNS.overview;
+  const kids = [];
+  if (trail.length) kids.push(h('div', { class: 'crumbs' }, link('‹ Back', back)));
+  try { kids.push(v(route)); } catch (e) { kids.push(h('div', { class: 'msg bad' }, 'This view could not be shown: ' + e.message)); }
+  main.replaceChildren(...kids);
+}
+
+// ---------- viewers ----------
+const VIEW_FNS = {
+  overview() {
+    const m = V.manifest || {};
+    const counts = VIEWS.slice(1).map(([id, name, n]) => h('button', { class: 'stat', type: 'button', onclick: () => go({ view: id }) }, h('b', {}, n()), h('span', {}, name)));
+    const known = ['schema', 'name', 'owner', 'synthetic', 'created_at', 'created_by', 'twin', 'real_people', 'confidential'];
+    return h('div', {},
+      DEMO_MODE ? h('div', { class: 'msg warn' }, 'Opened outside a vault: this is a made-up demo. Open the vault in SG/Vault to see its own records.') : null,
+      ERRORS.length ? h('div', { class: 'msg warn' }, `${ERRORS.length} check${ERRORS.length === 1 ? '' : 's'} did not pass. `, link('See them', () => go({ view: 'checks' }))) : null,
+      h('div', { class: 'grid' }, counts),
+      h('h3', {}, 'Manifest'),
+      V.manifest ? h('div', { class: 'card' }, kv([['Schema', m.schema], ['Name', m.name], ['Owner', m.owner], ['Made up', m.synthetic === true ? 'yes' : m.synthetic === false ? 'no' : ''], ['Real people', m.real_people == null ? '' : m.real_people ? 'yes' : 'no'], ['Confidential', m.confidential == null ? '' : m.confidential ? 'yes' : 'no'], ['Created', when(m.created_at)], ['Created by', m.created_by], ['Mail twin', m.twin || 'none'], ...Object.entries(m).filter(([k, x]) => !known.includes(k) && typeof x !== 'object').map(([k, x]) => [k, x])]), raw(m, 'Raw manifest'))
+        : h('p', { class: 'msg warn' }, 'This vault has no manifest.json, so nothing marks it as a CRM vault.'),
+      h('h3', {}, 'Stages'),
+      table([['Order', (s) => String(V.stages.indexOf(s) + 1)], ['Id', (s) => h('span', { class: 'mono' }, s.id)], ['Name', (s) => s.name], ['Leads', (s) => String(V.leads.filter((l) => l.stage === s.id).length)]], V.stages),
+      V.mailbox ? [h('h3', {}, 'Mail'), h('p', { class: 'note' }, `${V.threads.length} threads in this vault's mail twin.`)] : null,
+    );
+  },
+  checks() {
+    return h('div', {}, h('h2', {}, 'Checks'), h('p', { class: 'note' }, 'The same checks the CRM tool site runs (checkCrm in crm/model/crm.mjs).'), ERRORS.length ? h('ul', {}, ERRORS.map((e) => h('li', {}, e))) : h('p', {}, 'All checks pass.'));
+  },
+  people() {
+    let q = '';
+    const box = h('div', {});
+    const draw = () => {
+      const rows = CRM.contacts(V).filter((r) => !q || [r.name, r.email, r.org_name, r.role].join(' ').toLowerCase().includes(q));
+      box.replaceChildren(table([['Name', (r) => toPerson(r.id)], ['Company', (r) => toOrg(r.org)], ['Role', (r) => r.role || ''], ['Email', (r) => r.email || '', 'wrap'], ['Type', (r) => r.type || ''], ['Key', (r) => (r.key_fp ? h('span', { class: 'mono' }, r.key_fp) : '')], ['Folder', (r) => (FOLDERS[r.id] ? 'yes' : '')], ['Last contact', (r) => day(r.last_contact)]], rows, q ? 'Nobody matches.' : 'No people yet.'));
+    };
+    const s = h('input', { type: 'search', placeholder: 'Find a person, company or email', 'aria-label': 'Find a person' });
+    s.addEventListener('input', () => { q = s.value.trim().toLowerCase(); draw(); });
+    draw();
+    return h('div', {}, h('h2', {}, 'People'), s, box);
+  },
+  person({ id }) {
+    const p = byId(V.people, id);
+    if (!p) return h('p', { class: 'msg bad' }, `No person ${id}.`);
+    const key = (V.keys || []).find((k) => k.person === id);
+    const acts = (V.actions || []).filter((a) => a.person === id).sort((a, b) => String(b.at).localeCompare(String(a.at)));
+    const ob = CRM.outbox(V).filter((o) => o.draft.crm?.person === id);
+    const twinDrafts = (V.drafts || []).filter((d) => d.person === id);
+    const f = FOLDERS[id];
+    const known = ['schema', 'id', 'name', 'first', 'emails', 'org', 'role', 'type', 'twin', 'met', 'kind', 'added_by', 'added_at', 'synthetic'];
+    return h('div', {},
+      h('h2', {}, p.name || id, p.synthetic ? h('span', { class: 'badge warn' }, 'made up') : null, p.type ? h('span', { class: 'badge' }, p.type) : null),
+      h('div', { class: 'card' }, kv([['Company', toOrg(p.org)], ['Role', p.role], ['Email', p.emails || []], ['Where we met', p.met], ['Kind', p.kind], ['Twin inbox', p.twin], ['Added', [p.added_by, when(p.added_at)].filter(Boolean).join(', ')], ['Record', p.schema], ...Object.entries(p).filter(([k, x]) => !known.includes(k) && typeof x !== 'object').map(([k, x]) => [k, x])]), raw(p)),
+      h('h3', {}, 'Key'), key ? keyCard(key) : h('p', { class: 'note' }, 'No verified key.'),
+      h('h3', {}, 'Actions'), actionsTable(acts, false),
+      h('h3', {}, 'Drafts'), draftsTable(ob, twinDrafts),
+      h('h3', {}, 'Their folder'),
+      f ? h('div', {}, ['notes', 'files', 'inbox'].map((k) => [h('h4', {}, k[0].toUpperCase() + k.slice(1)), filesTable(f[k])]))
+        : h('p', { class: 'note' }, `No folder yet (people/${id}/notes, files, inbox).`),
+    );
+  },
+  orgs() {
+    return h('div', {}, h('h2', {}, 'Companies'), table([['Name', (o) => toOrg(o.id)], ['Domain', (o) => o.domain || ''], ['Kind', (o) => o.kind || ''], ['People', (o) => String(V.people.filter((p) => p.org === o.id).length)], ['Stage', (o) => stageName(byId(V.leads, o.id, 'org')?.stage)]], [...V.orgs].sort((a, b) => String(a.name).localeCompare(String(b.name))), 'No companies yet.'));
+  },
+  org({ id }) {
+    const o = byId(V.orgs, id);
+    if (!o) return h('p', { class: 'msg bad' }, `No company ${id}.`);
+    const lead = byId(V.leads, id, 'org');
+    const acts = (V.actions || []).filter((a) => a.org === id).sort((a, b) => String(b.at).localeCompare(String(a.at)));
+    return h('div', {},
+      h('h2', {}, o.name || id, o.synthetic ? h('span', { class: 'badge warn' }, 'made up') : null),
+      h('div', { class: 'card' }, kv([['Domain', o.domain], ['Kind', o.kind], ['Added', [o.added_by, when(o.added_at)].filter(Boolean).join(', ')], ['Record', o.schema]]), raw(o)),
+      h('h3', {}, 'Lead'), lead ? h('div', { class: 'card' }, leadKv(lead), raw(lead)) : h('p', { class: 'note' }, 'No lead row.'),
+      h('h3', {}, 'People'), table([['Name', (p) => toPerson(p.id)], ['Role', (p) => p.role || ''], ['Email', (p) => (p.emails || [])[0] || '', 'wrap']], V.people.filter((p) => p.org === id), 'No people.'),
+      h('h3', {}, 'Actions'), actionsTable(acts, true),
+      h('h3', {}, 'Drafts'), draftsTable(CRM.outbox(V, id), (V.drafts || []).filter((d) => d.org === id)),
+      h('h3', {}, 'Onboarding'), onboardingTable((V.onboarding || []).filter((x) => x.org === id)),
+    );
+  },
+  leads() {
+    const rows = [...V.leads].sort((a, b) => V.stages.findIndex((s) => s.id === a.stage) - V.stages.findIndex((s) => s.id === b.stage) || String(a.next_step_due || '9').localeCompare(String(b.next_step_due || '9')));
+    return h('div', {}, h('h2', {}, 'Leads'), table([['Company', (l) => toOrg(l.org)], ['Stage', (l) => stageName(l.stage)], ['Owner', (l) => l.owner || ''], ['Next step', (l) => l.next_step || ''], ['Due', (l) => l.next_step_due || ''], ['Updated', (l) => day(l.updated_at)]], rows, 'No leads yet.'));
+  },
+  actions() { return h('div', {}, h('h2', {}, 'Actions'), actionsTable([...(V.actions || [])].sort((a, b) => String(b.at).localeCompare(String(a.at))), true)); },
+  keys() {
+    return h('div', {}, h('h2', {}, 'Keys'), h('p', { class: 'note' }, 'Verified public keys, by fingerprint. The key codes themselves are not shown here.'),
+      table([['Person', (k) => toPerson(k.person)], ['Label', (k) => k.label || ''], ['Signing', (k) => h('span', { class: 'mono' }, k.fp || '')], ['Encryption', (k) => h('span', { class: 'mono' }, k.enc_fp || '')], ['How', (k) => k.how || ''], ['Verified', (k) => [k.verified_by, day(k.verified_at)].filter(Boolean).join(', ')]], V.keys || [], 'No keys yet.'));
+  },
+  onboarding() { return h('div', {}, h('h2', {}, 'Onboarding'), onboardingTable(V.onboarding || [])); },
+  drafts() { return h('div', {}, h('h2', {}, 'Drafts and approvals'), draftsTable(CRM.outbox(V), V.drafts || [])); },
+  draft({ id }) {
+    const o = CRM.outbox(V).find((x) => x.draft.id === id);
+    if (!o) return h('p', { class: 'msg bad' }, `No draft ${id}.`);
+    const d = o.draft, a = o.approved;
+    return h('div', {}, h('h2', {}, d.subject || '(no subject)', h('span', { class: 'badge' }, o.state)),
+      h('div', { class: 'card' }, kv([['To', d.to || []], ['Company', toOrg(d.crm?.org)], ['Person', toPerson(d.crm?.person)], ['In reply to', d.in_reply_to], ['Send after', when(d.send_after)], ['Written', [d.created_by, when(d.created_at)].filter(Boolean).join(', ')]]), h('pre', {}, d.text || ''), raw(d)),
+      h('h3', {}, 'Approval'), a ? h('div', { class: 'card' }, kv([['Signed by key', h('span', { class: 'mono' }, a.key_fingerprint || '')], ['At', when(a.signed_at)], ['Batch', a.batch_id], ['Draft hash', h('span', { class: 'mono' }, a.draft_sha256 || '')]]), raw(a, 'Raw approval')) : h('p', { class: 'note' }, 'Not signed off.'),
+      o.sent ? [h('h3', {}, 'Sent'), h('div', { class: 'card' }, kv([['Sent at', when(o.sent.sent_at)], ['Approved by key', h('span', { class: 'mono' }, o.sent.approved_by_key || '')], ['Simulation', o.sent.simulation ? 'yes' : '']]), raw(o.sent, 'Raw send record'))] : null);
+  },
+  files() {
+    let q = '';
+    const box = h('div', {});
+    const draw = () => box.replaceChildren(filesTable(ALL.filter((f) => !q || f.path.toLowerCase().includes(q)).sort((a, b) => a.path.localeCompare(b.path))));
+    const s = h('input', { type: 'search', placeholder: 'Filter by path', 'aria-label': 'Filter files' });
+    s.addEventListener('input', () => { q = s.value.trim().toLowerCase(); draw(); });
+    draw();
+    return h('div', {}, h('h2', {}, 'All files'), s, box);
+  },
+  file({ path }) {
+    const t = RAWTEXT[path];
+    let body;
+    if (t == null) body = h('p', { class: 'note' }, 'Not read by this page.');
+    else if (path.endsWith('.json')) { try { body = h('pre', {}, JSON.stringify(redact(JSON.parse(t)), null, 2)); } catch { body = h('pre', {}, SECRET_TEXT.test(t) ? '[hidden]' : t); } }
+    else body = h('pre', {}, SECRET_TEXT.test(t) ? '[hidden]' : t);
+    return h('div', {}, h('h2', { class: 'mono' }, path), body);
+  },
+};
+function leadKv(l) { return kv([['Stage', stageName(l.stage)], ['Owner', l.owner], ['Next step', l.next_step], ['Due', l.next_step_due], ['Updated', when(l.updated_at)]]); }
+function keyCard(k) { return h('div', { class: 'card' }, kv([['Label', k.label], ['Signing fingerprint', h('span', { class: 'mono' }, k.fp || '')], ['Encryption fingerprint', h('span', { class: 'mono' }, k.enc_fp || '')], ['Reached us by', k.how], ['Verified by', k.verified_by], ['Verified at', when(k.verified_at)], ['Verifier key', h('span', { class: 'mono' }, k.verifier_fp || '')]]), raw(k)); }
+function actionsTable(rows, withPerson) {
+  return table([['When', (a) => day(a.at)], ['Kind', (a) => a.kind || ''], ['Way', (a) => (a.direction === 'in' ? 'they replied' : a.direction === 'out' ? 'we reached out' : a.direction || '')], ['Company', (a) => toOrg(a.org)], ...(withPerson ? [['Person', (a) => toPerson(a.person)]] : []), ['By', (a) => a.by || ''], ['What happened', (a) => [a.summary || '', a.simulated ? h('span', { class: 'badge warn' }, 'simulated') : null]]], rows, 'No actions logged.');
+}
+function draftsTable(outboxRows, twinDrafts) {
+  return h('div', {},
+    table([['Subject', (o) => link(o.draft.subject || '(no subject)', () => go({ view: 'draft', id: o.draft.id }))], ['To', (o) => (o.draft.to || []).join(', '), 'wrap'], ['Company', (o) => toOrg(o.draft.crm?.org)], ['State', (o) => o.state], ['Approved', (o) => (o.approved ? day(o.approved.signed_at) : '')], ['Written', (o) => day(o.draft.created_at)]], outboxRows, 'No outbox drafts.'),
+    twinDrafts.length ? [h('h4', {}, "The mail twin's own drafts"), table([['Subject', (d) => d.subject || ''], ['Person', (d) => toPerson(d.person)], ['Status', (d) => d.status || ''], ['Text', (d) => h('details', {}, h('summary', {}, 'Show'), h('pre', {}, d.text || ''))]], twinDrafts)] : null);
+}
+function onboardingTable(rows) {
+  const st = (id) => CRM.ONBOARDING_STAGES.find((s) => s.id === id)?.name || id;
+  return table([['Case', (o) => h('span', { class: 'mono' }, o.case)], ['Stage', (o) => st(o.stage)], ['Waits on', (o) => o.waits || ''], ['Since', (o) => day(o.since)], ['Next step', (o) => o.next_step || ''], ['Due', (o) => o.next_step_due || ''], ['Company', (o) => toOrg(o.org)], ['History', (o) => h('details', {}, h('summary', {}, `${(o.history || []).length} changes`), h('ul', {}, (o.history || []).map((x) => h('li', {}, `${day(x.at)} ${st(x.stage)}, waits ${x.waits}${x.by ? ', ' + x.by : ''}`))))]], rows, 'No onboarding cases.');
+}
+function filesTable(rows) {
+  const canPreview = hasSg() && sg.ui && typeof sg.ui.preview === 'function';
+  return table([['Path', (f) => link(f.name || f.path, () => (RAWTEXT[f.path] != null || !canPreview ? go({ view: 'file', path: f.path }) : sg.ui.preview(f.path).catch(() => {}))), 'wrap'], ['Size', (f) => (f.size != null ? f.size.toLocaleString() + ' B' : '')]], rows, 'No files.');
+}
+
+// ---------- start ----------
+let RAWTEXT = {};
+function setSub(t) { document.getElementById('sub').textContent = t; }
+function ready() { try { window.parent && window.parent !== window && window.parent.postMessage({ type: 'sg-app-ready' }, '*'); } catch (e) {} }
+async function start() {
+  let files;
+  if (hasSg()) {
+    setSub('Listing the vault…');
+    ALL = await listAll();
+    const paths = ALL.map((f) => f.path).filter(wanted);
+    setSub(`Reading ${paths.length} records…`);
+    files = await readSome(paths, (d, n) => setSub(`Reading records… ${d} of ${n}`));
+  } else {
+    DEMO_MODE = true;
+    files = DEMO.files || {};
+    ALL = Object.keys(files).map((path) => ({ path, size: files[path].length }));
+  }
+  RAWTEXT = files;
+  FOLDERS = personFolders(ALL);
+  V = CRM.readVault(prepare(files).files);
+  try { ERRORS = CRM.checkCrm(V); } catch (e) { ERRORS = ['checks could not run: ' + e.message]; }
+  const m = V.manifest || {};
+  const name = m.name || (m.schema === 'crm.vault/1' ? 'CRM vault' : 'Vault');
+  document.title = name;
+  document.getElementById('title').replaceChildren(...[name, m.synthetic ? h('span', { class: 'badge warn' }, 'made up') : null, DEMO_MODE ? h('span', { class: 'badge warn' }, 'demo') : null, !V.manifest || !['crm.vault/1', 'crm.demo/1', 'demo.twin/1'].includes(m.schema) ? h('span', { class: 'badge bad' }, 'not marked as a CRM vault') : null].filter(Boolean));
+  setSub([m.owner ? 'Owner: ' + m.owner : '', `${V.people.length} people, ${V.orgs.length} companies, ${V.leads.length} leads`, hasSg() ? (sg.app && sg.app.writable === false ? 'read-only view' : '') : ''].filter(Boolean).join(' · '));
+  render();
+  ready();
+}
+start().catch((e) => { document.getElementById('main').replaceChildren(h('div', { class: 'msg bad' }, 'Could not read the vault: ' + (e && e.message || e))); setSub(''); ready(); });
+</script>
+</body>
+</html>
