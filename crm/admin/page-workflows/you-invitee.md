@@ -1,6 +1,6 @@
 # The You page, for someone joining (invitee profile)
 
-By cl-1.crm.onboarding@SovereignWebsite.dinis, 1 Dec 2026, 15:10 UTC (git commit d6433f4; v1.1 at 15:15 UTC; v1.2 at 2026-12-01T15:21:05Z), with cl-1.crm.design (layout) and cl-1.crm.sherpa (walks). Text CC BY 4.0. Machine form: you-invitee.json (crm.page-workflow/1). Principle ids there: p-one-primary-action-per-step and p-bigger-is-simpler (one step at a time, show only what is needed), p-qr-pictures-only, p-nothing-secret-leaves-the-device, p-say-who-and-why, p-errors-say-what-to-do.
+By cl-1.crm.onboarding@SovereignWebsite.dinis, 1 Dec 2026, 15:10 UTC (git commit d6433f4; v1.1 at 15:15 UTC; v1.3 at 2026-12-01T15:22:53Z; v1.2 at 2026-12-01T15:21:05Z), with cl-1.crm.design (layout) and cl-1.crm.sherpa (walks). Text CC BY 4.0. Machine form: you-invitee.json (crm.page-workflow/1). Principle ids there: p-one-primary-action-per-step and p-bigger-is-simpler (one step at a time, show only what is needed), p-qr-pictures-only, p-nothing-secret-leaves-the-device, p-say-who-and-why, p-errors-say-what-to-do.
 
 ## Question
 
@@ -27,9 +27,17 @@ The page does one thing at a time and shows only what the next step needs (Dinis
 - **D. Checking.** "Got Dinis's QR code. Checking it ..." with three lines ticking: "Made for this browser", "Signed at Dinis's request", "Opening CRM team". Errors in plain words: "This was made for another browser. Open this page where you made your QR code, or send Dinis your QR again from here." / "This code has expired. Ask Dinis for a new one." / "This picture is cut short. Ask Dinis to send it again."
 - **E. Welcome.** Goes to #/welcome (crm.welcome/1 from the vault): "Welcome to CRM team, {first name}", the owner line, one next step with its button, "After that", "From the team", "Where you stand", two safety lines, "What is a vault?".
 
+
+### The self-serve join route (invite QR with to=onboarding; org-task0063)
+
+- **S. Send my key.** Big button "Send my key" (56 px on phones), line: "It goes to Dinis's onboarding assistant, sealed so only it can read it." On success a tick and "Sent". Error: "Your key did not send. Check your connection and press Send my key again."
+- **F. Show Dinis it is you.** A mini QR of this browser's fingerprint (160 px phones, 140 desktop), button "Share this with Dinis" (share sheet with the picture; desktop: Copy the picture, Save the picture). Small and quiet: "If Dinis asks, read this out:" and the fingerprint in four groups of four. Nothing to type.
+- **W. Waiting.** "Waiting for Dinis to confirm it's you", a slow pulsing dot (static with reduced motion), "Last checked {time}", "You can close this page. When you come back, your vault opens by itself." Checks for/<fp>/ on each visit and every 30 s. After 24 hours: "Still waiting. Send Dinis the picture again, or ask him to check his WhatsApp."
+- **R. Your vault is ready.** "{by} confirmed it's you." One button "Open {vault name}", with a passkey hint; tab title "Ready: {vault name}". Opening needs a press, because Safari asks for the passkey only on a press. If the passkey is cancelled, a plain message and the button stays.
+
 ## Transitions
 
-A to B on Log in; B to C on Share my QR code or Copy the QR picture (or "I sent it another way"); C to D on a picture pasted, chosen or dropped; D to E on the vault opened; D to C on an error (with its words); any state to A on Log out (under You, only once a vault is open).
+A to B on Log in; B to C on Share my QR code or Copy the QR picture (or "I sent it another way"); C to D on a picture pasted, chosen or dropped; D to E on the vault opened; D to C on an error (with its words); any state to A on Log out (under You, only once a vault is open). Self-serve join: A to S on Log in when the invite has to=onboarding; S to F on sent; F to W on Share; W to R on the hand-over arriving; R to D on Open pressed and passkey given; R stays on R if the passkey is cancelled.
 
 ## Open questions
 
