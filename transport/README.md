@@ -4,3 +4,4 @@ Patches for SovereignWebsite/Site__Tool__CRM, kept here for safe-keeping until c
 
 - `2026-12-01__crm-llm__site-tool-crm-99a7f9d..2bd6d67.mbox`: `git format-patch --stdout 99a7f9d..2bd6d67`, three commits on Site__Tool__CRM dev 99a7f9d: b214193 (org-task0040, Ask with the decisions and the repositories), 46d4fcd and 2bd6d67 (org-task0043, the browser agent's loop and read tools, with the fixture shared with crm.ios). Apply in Site__Tool__CRM with `git am`.
 - `2026-12-01__crm-llm__site-tool-crm-379a002..724497b.mbox`: one commit on Site__Tool__CRM dev 379a002, 724497b (org-task0043 step 4a: the agent's page and UX tools, to crm.ux/1).
+- `2026-12-01__crm-llm__site-tool-crm-d2fc2cb..052b887.mbox`: one commit on Site__Tool__CRM dev d2fc2cb, 052b887 (org-task0043 step 4b: the agent in the vault app's panel, with "Say hello", every step shown, Replay and Export).

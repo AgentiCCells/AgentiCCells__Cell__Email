@@ -1,0 +1,388 @@
+From 052b88789eb2bcf8bef0e279697a8e2f69a81245 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 1 Dec 2026 15:12:32 +0000
+Subject: [PATCH] crm: the browser agent in the vault app's panel: say hello,
+ every step shown, replay and export (org-task0043, step 4b)
+
+panel.mjs takes an agent option. In the vault app (on sg.llm) the panel offers "Let it look
+things up" (off by default) and a "Say hello" button: the greeting is a button, not automatic,
+so nothing is sent before a press (cl-1.crm.vault-app's condition). Every step of a turn is
+shown as it happens; the answer is labelled with the model, the number of model calls and the
+cost; Replay steps through the session's log without calling the model; Export shows it as
+crm.agent-log/1. Proposals are shown in words with Confirm or Not now; until the vault grants a
+write, Confirm offers the exact text to copy. The vault app inlines agent.mjs and tools.mjs and
+gives the agent the seven read tools and page_view; the confidential gate applies. New
+browser-vault-app-agent.cjs: 27 checks with a scripted sg.llm, at 1200 and 390 px.
+
+Agent: cl-1.crm.llm@SovereignWebsite.dinis
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_018yvwtQjzEc7noVCkppc6Bw
+---
+ crm/llm/panel.mjs                     |  99 +++++++++++++++++++++++--
+ crm/notes/llm-log.md                  |   1 +
+ crm/site/style.css                    |   2 +-
+ crm/tests/browser-vault-app-agent.cjs | 103 ++++++++++++++++++++++++++
+ crm/vault-app/app.html                |  29 +++++++-
+ crm/vault-app/build.mjs               |   7 +-
+ 6 files changed, 232 insertions(+), 9 deletions(-)
+ create mode 100644 crm/tests/browser-vault-app-agent.cjs
+
+diff --git a/crm/llm/panel.mjs b/crm/llm/panel.mjs
+index d7b830a..4e80bad 100644
+--- a/crm/llm/panel.mjs
++++ b/crm/llm/panel.mjs
+@@ -17,7 +17,11 @@ export function kindsOf(records, max) {
+ //   repositories; load: async () => the file or null). Each gets a tickbox that adds its rows to what is sent, ticked by
+ //   itself for a question in its words; without a model the panel offers a labelled search of the ticked ones instead.
+ //   getTeam: the older form for the team alone (org-task0002), kept for callers that pass it.
+-export function mountAsk({ llm, provider, getView, noModelHint = '', usage = null, sources = [], getTeam = null, speech = globalThis.speechSynthesis, doc = globalThis.document }) {
++//   agent: optional { create: () => an agent (agent.mjs createAgent), describe: describeEvent, greet: the question behind the
++//   "Say hello" button, or null, onConfirm: async (proposal) => { done, copy } }. Nothing is sent until the person presses a
++//   button: the greeting is a button, not automatic (cl-1.crm.vault-app's condition: show what is sent before the first send). When given, a tickbox runs questions through the
++//   agent: a model with tools on a loop, every step shown as it happens, replayable and exportable (org-task0043, step 4b).
++export function mountAsk({ llm, provider, getView, noModelHint = '', usage = null, sources = [], getTeam = null, agent = null, speech = globalThis.speechSynthesis, doc = globalThis.document }) {
+   const { ask, buildContext, ledger, formatCost, narrationText, localVoices } = llm;
+   const gateOf = (view) => (llm.confidentialGate ? llm.confidentialGate(view, provider) : { refuse: null, caution: null });
+   const panel = doc.getElementById('ask'), toggle = doc.getElementById('ask-toggle');
+@@ -37,6 +41,12 @@ export function mountAsk({ llm, provider, getView, noModelHint = '', usage = nul
+   const gateLine = el('p', { class: 'small warn', id: 'ask-gate', hidden: true });
+   let blocked = false;
+   const shown = el('pre', { class: 'ask-context', id: 'ask-context' });
++  // The agent (org-task0043): one instance per panel, so a session's turns, limits and log carry across questions.
++  let agentInstance = null, greeted = false;
++  const agentBox = el('input', { type: 'checkbox', id: 'ask-agent', onchange: () => refresh() });
++  const agentWrap = el('label', { class: 'small ask-agent', hidden: !agent }, agentBox, ' ', 'Let it look things up (an agent: a model with tools on a loop; every step is shown)');
++  const useAgent = () => !!(agent && agentBox.checked);
++  const hello = el('button', { type: 'button', class: 'quiet small', id: 'ask-hello', hidden: true, onclick: () => { agentBox.checked = true; greeted = true; hello.hidden = true; run(agent.greet, { greeting: true }); } }, 'Say hello');
+   const q = el('textarea', { id: 'ask-q', rows: '3', placeholder: 'Ask about this page, for example: summarise this, or what should I do next?', 'aria-label': 'Your question' });
+   const go = el('button', { type: 'submit', id: 'ask-go' }, 'Ask');
+   const stop = el('button', { type: 'button', class: 'quiet', id: 'ask-stop', hidden: true, onclick: () => controller?.abort() }, 'Stop');
+@@ -81,7 +91,7 @@ export function mountAsk({ llm, provider, getView, noModelHint = '', usage = nul
+     el('div', { class: 'ask-head' }, el('h2', {}, 'Ask about this page'), el('button', { type: 'button', class: 'quiet small', onclick: close, 'aria-label': 'Close the Ask panel' }, 'Close')),
+     who, status, download,
+     gateLine, sent, el('details', { id: 'ask-details' }, el('summary', {}, 'Show what is sent'), shown),
+-    el('form', { class: 'ask-form', onsubmit: (e) => { e.preventDefault(); run(); } }, q, ...srcs.map((s) => s.wrap), el('div', { class: 'ask-buttons' }, go, stop)),
++    el('form', { class: 'ask-form', onsubmit: (e) => { e.preventDefault(); run(); } }, q, agentWrap, ...srcs.map((s) => s.wrap), el('div', { class: 'ask-buttons' }, go, stop, hello)),
+     answers, total,
+     el('details', { class: 'ask-voice' }, el('summary', {}, 'Reading aloud'), voicePick, voiceNote),
+   );
+@@ -124,6 +134,7 @@ export function mountAsk({ llm, provider, getView, noModelHint = '', usage = nul
+     gateLine.hidden = !gateLine.textContent;
+     q.disabled = (!c.records && !loaded().length) || blocked;
+     go.disabled = blocked || !(state?.ok || canSearch());
++    hello.hidden = !(agent?.greet && state?.ok && !blocked && !greeted);
+     go.textContent = state?.ok || !loaded().length ? 'Ask' : on.length === 1 ? `Search ${on[0].def.noun}` : on.length > 1 ? 'Search the site\'s data' : 'Search';
+     return { view };
+   }
+@@ -148,8 +159,8 @@ export function mountAsk({ llm, provider, getView, noModelHint = '', usage = nul
+   }
+   if (speech) { loadVoices(); speech.addEventListener?.('voiceschanged', loadVoices); } else loadVoices();
+ 
+-  async function run() {
+-    const question = q.value.trim();
++  async function run(asked, { greeting = false } = {}) {
++    const question = (typeof asked === 'string' ? asked : q.value).trim();
+     if (!question || blocked) return;
+     if (canSearch()) {
+       // No model: a plain search of the ticked data, labelled as such. Nothing is sent anywhere.
+@@ -160,6 +171,7 @@ export function mountAsk({ llm, provider, getView, noModelHint = '', usage = nul
+       return;
+     }
+     if (!state?.ok) return;
++    if (useAgent()) return runAgent(question, { greeting });
+     const { view } = refresh();
+     const text = el('p', { class: 'ask-text' }, '…');
+     const label = el('p', { class: 'small muted ask-label' }, `Asking ${provider.label}…`);
+@@ -184,6 +196,83 @@ export function mountAsk({ llm, provider, getView, noModelHint = '', usage = nul
+     }
+   }
+ 
++  // ---------- the agent's turn: every step as it happens, then the answer, its label and cost, Replay and Export ----------
++  async function runAgent(question, { greeting = false } = {}) {
++    agentInstance = agentInstance || agent.create();
++    const steps = el('ol', { class: 'ask-steps small muted' });
++    const text = el('p', { class: 'ask-text' }, '…');
++    const label = el('p', { class: 'small muted ask-label' }, `Asking ${provider.label}, with tools…`);
++    const item = el('li', { class: 'ask-agent-turn' }, el('p', { class: 'ask-q' }, greeting ? 'Hello (asked by the panel when you opened it)' : question), el('details', { class: 'ask-steps-box', open: true }, el('summary', {}, 'What it did'), steps), text, label);
++    answers.append(item);
++    const events = [];
++    controller = new AbortController(); go.disabled = true; stop.hidden = false; if (!greeting) q.value = '';
++    try {
++      const r = await agentInstance.turn(question, { signal: controller.signal, onEvent: (e) => {
++        events.push(e);
++        if (e.type === 'question' || e.type === 'answer') return;
++        steps.append(el('li', {}, (agent.describe || ((x) => x.type))(e)));
++        if (e.type === 'proposal' && e.proposal) item.insertBefore(proposalBlock(e.proposal), label);
++      } });
++      text.textContent = r.answer || '(The model gave no answer.)';
++      const models = [...new Set(events.filter((e) => e.type === 'model').map((e) => e.model).filter(Boolean))];
++      const calls = events.filter((e) => e.type === 'model').length;
++      const usd = events.filter((e) => e.type === 'model').reduce((a, e) => a + (typeof e.cost?.usd === 'number' ? e.cost.usd : 0), 0);
++      const est = events.some((e) => e.type === 'model' && e.cost?.estimated !== false);
++      const when = new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
++      const cost = { usd, estimated: est, source: provider.id };
++      book.add({ at: new Date().toISOString(), provider: provider.id, model: models.join(', '), cost, agent: true });
++      label.textContent = `Written by a model with tools: ${models.join(', ') || 'unknown model'} via ${provider.label}, ${when}, ${calls} model call${calls === 1 ? '' : 's'}, ${formatCost(cost)}`;
++      item.append(el('div', { class: 'ask-buttons' },
++        el('button', { type: 'button', class: 'quiet small', onclick: () => speak(r.answer) }, 'Read aloud'),
++        el('button', { type: 'button', class: 'quiet small ask-replay-btn', onclick: () => replay(item) }, 'Replay'),
++        el('button', { type: 'button', class: 'quiet small ask-export-btn', onclick: () => exportLog(item) }, 'Export the log')));
++    } catch (e) {
++      text.textContent = e.name === 'AbortError' || e.code === 'EABORT' ? 'Stopped.' : e.code === 'ECONSENT' ? 'Not sent: you declined the host\'s consent prompt.' : 'No answer: ' + e.message;
++      label.textContent = '';
++    } finally {
++      controller = null; stop.hidden = true; refresh();
++      const t = book.total();
++      let line = t.n ? `This panel: ${t.n} question${t.n === 1 ? '' : 's'}, ${formatCost({ usd: t.usd, estimated: t.estimated })}${t.unknown ? `, ${t.unknown} of unknown cost` : ''}. Kept in this tab only.` : '';
++      if (usage) { try { const u = await usage(); if (u) line += (line ? ' ' : '') + u; } catch {} }
++      total.textContent = line;
++    }
++  }
++  // A proposal: what would change, in words, and Confirm or Not now. Nothing changes until Confirm, and Confirm only does what
++  // the page's onConfirm allows (today: show the exact text to copy, until the vault grants a write).
++  function proposalBlock(p) {
++    const box = el('div', { class: 'ask-proposal' }, el('p', { class: 'small' }, el('strong', {}, 'Proposed, not done: '), p.path ? `a change to ${p.path}` : 'a change'), el('pre', { class: 'ask-context' }, p.words || ''));
++    const result = el('p', { class: 'small' });
++    const confirm = el('button', { type: 'button', class: 'small ask-confirm', onclick: async () => {
++      confirm.disabled = true; later.disabled = true;
++      try {
++        const r = agent.onConfirm ? await agent.onConfirm(p) : null;
++        if (r?.done) result.textContent = 'Done: written to the vault.';
++        else if (r?.copy) { result.textContent = 'Not written: this vault does not allow writes from the panel yet. Copy this and add it yourself:'; box.append(el('pre', { class: 'ask-context ask-copy' }, r.copy)); }
++        else result.textContent = 'Not written.';
++      } catch (e) { result.textContent = 'Not written: ' + e.message; }
++    } }, 'Confirm');
++    const later = el('button', { type: 'button', class: 'quiet small', onclick: () => { confirm.disabled = true; later.disabled = true; result.textContent = 'Left as it was.'; } }, 'Not now');
++    box.append(el('div', { class: 'ask-buttons' }, confirm, later), result);
++    return box;
++  }
++  // Replay: the session's log again, one step per press, calling nothing.
++  function replay(item) {
++    const log = agentInstance ? agentInstance.log.slice() : [];
++    let i = 0;
++    const list = el('ol', { class: 'ask-steps small' });
++    const next = el('button', { type: 'button', class: 'quiet small ask-replay-next' }, 'Next step');
++    const box = el('div', { class: 'ask-replay' }, el('p', { class: 'small' }, `Replay of this session: ${log.length} steps. Nothing is sent.`), list, next);
++    next.addEventListener('click', () => { if (i < log.length) list.append(el('li', {}, (agent.describe || ((x) => x.type))(log[i++]))); if (i >= log.length) { next.disabled = true; next.textContent = 'End of the log'; } });
++    item.append(box);
++  }
++  // Export: the log as JSON (crm.agent-log/1), to copy into a board item or a bug report. Stays in the page.
++  function exportLog(item) {
++    const json = JSON.stringify(agentInstance.export(), null, 1);
++    const pre = el('pre', { class: 'ask-context ask-export' }, json);
++    item.append(el('details', { open: true }, el('summary', {}, 'The log, as JSON (crm.agent-log/1)'), pre));
++    try { globalThis.navigator?.clipboard?.writeText(json); } catch {}
++  }
++
+   checkProvider();
+-  return { refresh: () => { if (!panel.hidden) refresh(); }, open, close, book };
++  return { refresh: () => { if (!panel.hidden) refresh(); }, open, close, book, get agent() { return agentInstance; } };
+ }
+diff --git a/crm/notes/llm-log.md b/crm/notes/llm-log.md
+index 2c7457f..92eb319 100644
+--- a/crm/notes/llm-log.md
++++ b/crm/notes/llm-log.md
+@@ -19,3 +19,4 @@
+ - 2026-12-01 (clock): org-task0043 (browser agent): spec approved by cl-1.conductor.crm (crm/notes/2026-12-01-browser-agent-spec.md). Step 2 built on a local branch: crm/llm/agent.mjs (no imports; the JSON reply protocol, checked calls, capped results with "and N more.", proposals only for act tools, limits of 6 calls a turn, 20 turns and $0.50 a session, the confidential gate, a crm.agent-log/1 log with export and import for replay), crm/tests/agent.test.mjs (10 tests, a scripted fake model). Held with org-task0040 until push access; asked cl-1.crm.design (UX file), cl-1.crm.ontologist and cl-1.crm.admin-dev (agent views), cl-1.crm.vault-app (write grant).
+ - 2026-12-01 (clock): org-task0043 step 3: crm/llm/tools.mjs, the seven read tools shared with crm.ios (crm_summary, board, company, decisions, decision, find_person, due), its exact wording from crm.ios's samples (CRMAskToolbox 311e063): all its samples reproduce word for word. The shared fixture crm/tests/fixtures/agent-tools/ (vault-o03.json, vault-many.json, expected.json at now 2026-12-01T12:00:00Z; expected.json sha256 e1cdf1e9c357b957), with build.mjs to regenerate and agent-tools.test.mjs to hold the tools to it. 94 tests pass, leak scan OK. Committed locally, held for push access.
+ - 2026-12-01 (clock): org-task0043 step 4a: the UX file per cl-1.crm.design (ux/<person-id>.json, crm.ux/1): checkUx (the schema by hand), uxWords, uxChangeWords (before and after in words), proposeUx (only design, theme, home, sections, features, density and why; sections only from the manifest's; never a no-op; updated_by names the person via this agent), and makeBrowserTools (page_view over the agent view, redacted; ux_file; propose_ux_change, a proposal only). agent.mjs now passes a tool's refusal reason to the model. Fixture: cl-1.crm.design's made-up example. ux-tools.test.mjs: 4 tests.
++- 2026-12-01 (clock): org-task0043 step 4b: the agent in the vault app's panel. panel.mjs takes an agent option: "Let it look things up" (off by default), a "Say hello" button for the greeting (a button, not automatic, so nothing is sent before a press: cl-1.crm.vault-app's condition), every step shown as it happens, the answer labelled with model, calls and cost, Replay (no model calls) and Export (crm.agent-log/1), and proposals shown in words with Confirm or Not now (Confirm offers the text to copy until the vault grants a write). The vault app inlines agent.mjs and tools.mjs and gives the agent the seven read tools and page_view. browser-vault-app-agent.cjs: 27 checks with a scripted sg.llm.
+diff --git a/crm/site/style.css b/crm/site/style.css
+index a87c631..7df3230 100644
+--- a/crm/site/style.css
++++ b/crm/site/style.css
+@@ -468,7 +468,7 @@ h2.d-details { margin-top: 28px; color: var(--muted); }
+ .ask [hidden] { display: none !important; }
+ .send-key { display: flex; flex-wrap: wrap; gap: 8px; } .send-key a.button { min-height: 44px; display: inline-flex; align-items: center; padding: 6px 14px; border-radius: 8px; border: 2px solid var(--accent); background: var(--accent); color: var(--bg); text-decoration: none; font-weight: 600; } .send-key a.button.quiet { background: transparent; color: var(--accent); }
+ .welcome { border: 2px solid var(--accent); border-radius: 12px; padding: 10px 16px; margin: 4px 0 16px; background: var(--accent-soft); } .welcome p { margin: 6px 0; } .welcome-ways { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; } .welcome-ways a.button { min-height: 44px; display: inline-flex; align-items: center; padding: 6px 14px; border-radius: 8px; background: var(--accent); color: var(--bg); text-decoration: none; font-weight: 700; }
+-.ask-team { display: block; margin: 6px 0; }
++.ask-team, .ask-agent { display: block; margin: 6px 0; }
+ 
+ /* The invite button on Today wraps on a phone instead of widening the page (cl-1.crm.sherpa, cold walk 01). */
+ .welcome-ways a.button { white-space: normal; max-width: 100%; }
+diff --git a/crm/tests/browser-vault-app-agent.cjs b/crm/tests/browser-vault-app-agent.cjs
+new file mode 100644
+index 0000000..8ec318a
+--- /dev/null
++++ b/crm/tests/browser-vault-app-agent.cjs
+@@ -0,0 +1,103 @@
++// Browser check of the agent in the CRM vault app (org-task0043, step 4b), with a mocked vault and a scripted sg.llm, so no
++// real model is called. Checks: nothing is sent before "Say hello"; the greeting calls a tool and answers; every step is shown;
++// the answer is labelled as a model's with its calls and cost; what the model gets holds no key code; Replay calls nothing;
++// Export gives a crm.agent-log/1 log; a question with the agent ticked works; a confidential vault gets no "Say hello".
++// Use: node crm/vault-app/build.mjs && node crm/tests/browser-vault-app-agent.cjs [built index.html] [screenshot dir]
++// By cl-1.crm.llm@SovereignWebsite.dinis, 2026-12-01. Apache-2.0.
++const { chromium } = require('playwright');
++const fs = require('fs');
++const path = require('path');
++
++const file = process.argv[2] || path.join(__dirname, '..', '_build', 'vault-app', 'index.html');
++const shots = process.argv[3] || null;
++const HTML = fs.readFileSync(file, 'utf8');
++
++function mockVault(opts) {
++  const k1 = 'k1.' + 'A'.repeat(120) + '.' + 'B'.repeat(64) + '.';
++  const files = {
++    'manifest.json': JSON.stringify({ schema: 'crm.vault/1', synthetic: true, name: 'Agent test (mock)', owner: 'Owner A', created_at: '2026-12-01T01:00:00Z', twin: null, confidential: opts.confidential }),
++    'crm/stages.json': JSON.stringify({ schema: 'crm.stages/1', stages: [{ id: 'new', name: 'New' }, { id: 'won', name: 'Done', done: true }] }),
++    'orgs/o01.json': JSON.stringify({ id: 'o01', name: 'Example Analytics (mock)', domain: 'analytics.example.com', kind: 'prospect' }),
++    'people/p01.json': JSON.stringify({ id: 'p01', name: 'Ana Costa', emails: ['ana.costa@analytics.example.com'], org: 'o01', role: 'CTO' }),
++    'crm/keys/p01.json': JSON.stringify({ schema: 'crm.key/1', person: 'p01', code: k1, fp: 'sha256:0000000000000001' }),
++    'crm/leads/o01.json': JSON.stringify({ schema: 'crm.lead/1', org: 'o01', stage: 'new', owner: 'Owner A', next_step: `Send the deck, code ${k1}`, next_step_due: '2026-12-03' }),
++  };
++  const list = async (prefix) => {
++    prefix = String(prefix || '').replace(/^\/+/, '');
++    const kids = new Map();
++    for (const p of Object.keys(files)) {
++      if (!p.startsWith(prefix)) continue;
++      const rest = p.slice(prefix.length), i = rest.indexOf('/');
++      if (i < 0) kids.set(rest, { path: '/' + p, name: rest, size: files[p].length, type: 'file' });
++      else kids.set(rest.slice(0, i), { path: '/' + prefix + rest.slice(0, i), name: rest.slice(0, i), type: 'folder' });
++    }
++    return [...kids.values()];
++  };
++  window.__llm = { calls: [], writes: 0 };
++  const script = opts.script.slice();
++  const llm = {
++    available: async () => ({ ok: true, model: 'anthropic/claude-sonnet-5.5', remaining: { calls: null, cost: 0.99 } }),
++    models: async () => [{ id: 'anthropic/claude-sonnet-5.5' }],
++    chat: async (req) => { window.__llm.calls.push(JSON.parse(JSON.stringify(req))); const c = script.shift() || '{"answer":"(script ran out)"}'; return { content: c, model: 'anthropic/claude-sonnet-5.5', usage: { prompt_tokens: 500, completion_tokens: 30 }, cost: { value: 0.0013, source: 'stream usage.cost', estimated: true }, id: 'gen-mock' }; },
++    usage: async () => ({ calls: window.__llm.calls.length, cost: 0.0013 * window.__llm.calls.length, remaining: { cost: 0.99 } }),
++  };
++  window.sg = { vfs: { list, readText: async (p) => { p = p.replace(/^\/+/, ''); if (!(p in files)) throw new Error('ENOENT'); return files[p]; }, write: async () => { window.__llm.writes++; } }, app: { writable: false }, ui: { preview: async () => ({ ok: true }) }, llm };
++}
++
++(async () => {
++  const b = await chromium.launch();
++  let bad = 0; const errs = [];
++  const check = (tag, what, ok) => { console.log(tag, what, ok ? 'ok' : 'FAIL'); if (!ok) bad++; };
++  const open = async (width, opts) => {
++    const p = await b.newPage({ viewport: { width, height: 900 }, deviceScaleFactor: 1 });
++    p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => m.type() === 'error' && errs.push(m.text()));
++    await p.addInitScript(mockVault, opts);
++    await p.route('https://vault-app.test/', (r) => r.fulfill({ contentType: 'text/html', body: HTML }));
++    await p.goto('https://vault-app.test/');
++    await p.waitForFunction(() => !/Loading|Reading|Listing/.test(document.getElementById('sub').textContent), null, { timeout: 10000 });
++    return p;
++  };
++  for (const [width, tag] of [[1200, 'wide'], [390, 'phone']]) {
++    const p = await open(width, { confidential: false, script: ['{"tool":"crm_summary","args":{},"why":"to see what is here"}', '{"tool":"board","args":{"stage":""}}', '{"answer":"Hello, Owner A. One lead is open: Example Analytics, the deck is due on 3 December."}', '{"tool":"find_person","args":{"name":"ana"}}', '{"answer":"Ana Costa is the CTO at Example Analytics."}'] });
++    await p.click('#ask-toggle'); await p.waitForSelector('#ask:not([hidden])');
++    await p.waitForFunction(() => /Ready/.test(document.querySelector('#ask-status').textContent));
++    check(tag, 'the agent is offered, not ticked', await p.$eval('.ask-agent', (x) => !x.hidden) && !(await p.$eval('#ask-agent', (x) => x.checked)));
++    check(tag, '"Say hello" is offered, and nothing is sent before it is pressed', await p.$eval('#ask-hello', (x) => !x.hidden) && (await p.evaluate(() => window.__llm.calls.length)) === 0);
++    await p.click('#ask-hello');
++    await p.waitForFunction(() => /Written by a model with tools/.test(document.querySelector('.ask-agent-turn .ask-label')?.textContent || ''));
++    const steps = await p.$$eval('.ask-agent-turn .ask-steps li', (x) => x.map((e) => e.textContent));
++    check(tag, 'every step is shown: model, tool, model, tool, model', steps.length === 5 && /^Tool crm_summary: to see what is here/.test(steps[1]) && /^Tool board/.test(steps[3]));
++    check(tag, 'the answer is shown as text', /^Hello, Owner A\. One lead is open/.test(await p.textContent('.ask-agent-turn .ask-text')));
++    const label = await p.textContent('.ask-agent-turn .ask-label');
++    check(tag, 'labelled as a model\'s, with its calls and cost', /^Written by a model with tools: anthropic\/claude-sonnet-5\.5 via OpenRouter through the SG\/Vault host, .* UTC, 3 model calls, ~\$0\.0039 \(estimate\)$/.test(label));
++    const calls = await p.evaluate(() => window.__llm.calls);
++    const all = JSON.stringify(calls);
++    check(tag, 'the model got the tool protocol and the board, and no key code', /Reply with exactly one JSON object/.test(calls[0].messages[0].content) && all.includes('Example Analytics (mock): New') && !all.includes('AAAAAAAAAA') && all.includes('[hidden]'));
++    check(tag, 'the greeting is marked as asked by the panel', /asked by the panel/.test(await p.textContent('.ask-agent-turn .ask-q')));
++    check(tag, '"Say hello" is not offered twice', await p.$eval('#ask-hello', (x) => x.hidden));
++    await p.click('.ask-replay-btn');
++    for (let i = 0; i < 12; i++) { const d = await p.$eval('.ask-replay-next', (x) => x.disabled); if (d) break; await p.click('.ask-replay-next'); }
++    const replayed = await p.$$eval('.ask-replay li', (x) => x.length);
++    check(tag, 'Replay steps through the log and calls nothing', replayed === 7 && (await p.evaluate(() => window.__llm.calls.length)) === 3);
++    await p.click('.ask-export-btn');
++    const exported = JSON.parse(await p.textContent('.ask-export'));
++    check(tag, 'Export gives a crm.agent-log/1 log of the session', exported.schema === 'crm.agent-log/1' && exported.events.length === 7 && !JSON.stringify(exported).includes('AAAAAAAAAA'));
++    // A typed question, with the agent ticked by hand.
++    await p.check('#ask-agent');
++    await p.fill('#ask-q', 'Who is Ana?'); await p.click('#ask-go');
++    await p.waitForFunction(() => document.querySelectorAll('.ask-agent-turn .ask-label').length === 2 && /Written by a model with tools/.test(document.querySelectorAll('.ask-agent-turn .ask-label')[1].textContent));
++    check(tag, 'a typed question goes through the agent, with the history', (await p.$$eval('.ask-agent-turn .ask-text', (x) => x[1].textContent)) === 'Ana Costa is the CTO at Example Analytics.' && (await p.evaluate(() => window.__llm.calls.at(-1).messages.some((m) => m.role === 'user' && /asked by|Say hello to me/.test(m.content)))));
++    check(tag, 'nothing was written to the vault', (await p.evaluate(() => window.__llm.writes)) === 0);
++    check(tag, 'no horizontal scroll', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
++    if (shots) await p.screenshot({ path: path.join(shots, `vault-app-agent-${tag}.png`), fullPage: false });
++    await p.close();
++  }
++  {
++    const p = await open(1200, { confidential: true, script: ['{"answer":"never"}'] });
++    await p.click('#ask-toggle'); await p.waitForSelector('#ask:not([hidden])');
++    await p.waitForFunction(() => /Ready/.test(document.querySelector('#ask-status').textContent));
++    check('confidential', 'no "Say hello", Ask off, nothing sent', await p.$eval('#ask-hello', (x) => x.hidden) && await p.$eval('#ask-go', (x) => x.disabled) && (await p.evaluate(() => window.__llm.calls.length)) === 0);
++    await p.close();
++  }
++  console.log('errors:', errs); await b.close(); process.exit(bad || errs.length ? 1 : 0);
++})().catch((e) => { console.log('FAILED', e.message); process.exit(1); });
+diff --git a/crm/vault-app/app.html b/crm/vault-app/app.html
+index 45213f2..2d8f4de 100644
+--- a/crm/vault-app/app.html
++++ b/crm/vault-app/app.html
+@@ -86,6 +86,10 @@ header{position:relative}
+ .ask-q{font-weight:600;margin:0 0 4px}.ask-text{white-space:pre-wrap;margin:0 0 4px}.ask-label{margin:0 0 4px}
+ .ask-voice select{font:inherit;max-width:100%}
+ @media (max-width:600px){.ask-toggle{top:12px;right:12px}header h1{padding-right:64px}}
++.ask-agent{display:block;margin:6px 0}.ask-steps{margin:4px 0 6px;padding-left:20px}.ask-steps li{margin:2px 0}
++.ask-proposal{border:1px solid var(--warn);border-radius:6px;padding:6px 8px;margin:6px 0}
++.ask-replay{border-top:1px dashed var(--line);margin-top:6px;padding-top:6px}
++.ask-export{max-height:200px}
+ /* ---------- end of the Ask panel's CSS ---------- */
+ </style>
+ </head>
+@@ -710,6 +714,15 @@ const LLM = (() => {
+ const ASK_PANEL = (() => {
+ /*__PANEL__*/
+ })();
++// The browser agent (org-task0043): crm/llm/agent.mjs (the loop, limits and log) and crm/llm/tools.mjs (the read tools shared
++// with crm.ios, and page_view), inlined at build time. In a vault it asks through sg.llm; it reads only what this page and the
++// vault's records hold, redacted; it proposes, and writes nothing (the vault grants no write to this app yet).
++const AGENT = (() => {
++/*__AGENT__*/
++})();
++const AGENT_TOOLS = (() => {
++/*__TOOLS__*/
++})();
+ (() => {
+   let mounted = null;
+   const mount = () => {
+@@ -721,7 +734,21 @@ const ASK_PANEL = (() => {
+       const left = u.remaining && u.remaining.cost != null ? `, $${Number(u.remaining.cost).toFixed(2)} left under the cap` : '';
+       return `This session with the host, its own AI panel included: ${u.calls} call${u.calls === 1 ? '' : 's'}, ${LLM.formatCost({ usd: u.cost, estimated: true })}${left}.`;
+     } : null;
+-    return ASK_PANEL.mountAsk({ llm: LLM, provider, usage, getView: () => window.__crmView,
++    const agent = inVault ? {
++      describe: AGENT.describeEvent,
++      greet: 'Say hello to me in one or two sentences, and name the one or two things in this CRM that most need me today. Use crm_summary first.',
++      create: () => {
++        const hide = LLM.unsecret, cap = (t) => AGENT.capText(t);
++        const tools = [
++          ...AGENT_TOOLS.makeReadTools({ v: V, crm: CRM, now: NOW, hide, cap }),
++          ...AGENT_TOOLS.makeBrowserTools({ getPageText: () => JSON.stringify(LLM.redact(window.__crmView || {})), hide, cap }),
++        ];
++        return AGENT.createAgent({ provider, tools, person: (V && V.manifest && V.manifest.owner) || '', gate: () => LLM.confidentialGate(window.__crmView || {}, provider).refuse });
++      },
++      // No write grant yet: Confirm shows the exact text to add by hand (cl-1.crm.vault-app's conditions apply once there is one).
++      onConfirm: async (p) => ({ copy: `${p.path || ''}\n${JSON.stringify(p.after || p, null, 2)}` }),
++    } : null;
++    return ASK_PANEL.mountAsk({ llm: LLM, provider, usage, agent, getView: () => window.__crmView,
+       noModelHint: inVault ? '' : 'Outside a vault, only a model built into the browser can be used. Open this vault in SG/Vault to ask a model through OpenRouter.' });
+   };
+   window.addEventListener('crm:view', () => { if (!mounted) mounted = mount(); if (mounted) mounted.refresh(); });
+diff --git a/crm/vault-app/build.mjs b/crm/vault-app/build.mjs
+index 75fd145..494553e 100644
+--- a/crm/vault-app/build.mjs
++++ b/crm/vault-app/build.mjs
+@@ -55,10 +55,13 @@ export function buildVaultApp(out = join(ROOT, 'crm/_build/vault-app')) {
+   // The Ask panel (cl-1.crm.llm): llm.mjs and panel.mjs, inlined the same way; inlineModel throws if either gains an import.
+   const llm = inlineModel(readFileSync(join(ROOT, 'crm/llm/llm.mjs'), 'utf8'));
+   const panel = inlineModel(readFileSync(join(ROOT, 'crm/llm/panel.mjs'), 'utf8'));
++  // The browser agent (cl-1.crm.llm, org-task0043): its loop and its tools, inlined the same way.
++  const agent = inlineModel(readFileSync(join(ROOT, 'crm/llm/agent.mjs'), 'utf8'));
++  const tools = inlineModel(readFileSync(join(ROOT, 'crm/llm/tools.mjs'), 'utf8'));
+   const demo = JSON.stringify(demoFiles()).replaceAll('</', '<\\/');
+-  if (!tpl.includes('/*__MODEL__*/') || !tpl.includes('/*__DEMO__*/{}') || !tpl.includes('/*__KEYS__*/[]') || !tpl.includes('/*__LLM__*/') || !tpl.includes('/*__PANEL__*/')) throw new Error('app.html lost its placeholders');
++  if (!tpl.includes('/*__MODEL__*/') || !tpl.includes('/*__DEMO__*/{}') || !tpl.includes('/*__KEYS__*/[]') || !tpl.includes('/*__LLM__*/') || !tpl.includes('/*__PANEL__*/') || !tpl.includes('/*__AGENT__*/') || !tpl.includes('/*__TOOLS__*/')) throw new Error('app.html lost its placeholders');
+   const keys = JSON.stringify(teamKeys());
+-  const html = tpl.replace('/*__MODEL__*/', () => model).replace('/*__DEMO__*/{}', () => '/*__DEMO__*/' + demo).replace('/*__KEYS__*/[]', () => '/*__KEYS__*/' + keys).replace('/*__LLM__*/', () => llm).replace('/*__PANEL__*/', () => panel);
++  const html = tpl.replace('/*__MODEL__*/', () => model).replace('/*__DEMO__*/{}', () => '/*__DEMO__*/' + demo).replace('/*__KEYS__*/[]', () => '/*__KEYS__*/' + keys).replace('/*__LLM__*/', () => llm).replace('/*__PANEL__*/', () => panel).replace('/*__AGENT__*/', () => agent).replace('/*__TOOLS__*/', () => tools);
+   mkdirSync(out, { recursive: true });
+   writeFileSync(join(out, 'index.html'), html);
+   writeFileSync(join(out, 'app.json'), JSON.stringify({ entry: 'index.html', present: true, auto_open: true, title: 'CRM vault', hud: { mode: 'minimal', show: { llm: false } }, permissions: { llm: { chat: true, usage: true } } }, null, 2) + '\n');
+-- 
+2.43.0
+
