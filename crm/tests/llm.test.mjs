@@ -111,3 +111,21 @@ test('relay: https only, no Authorization header, OpenRouter cost used when pres
   const p3 = relay({ baseUrl: 'https://relay.example.com/v1', fetchFn: async () => ({ ok: false, status: 429 }) });
   await assert.rejects(ask({ provider: p3, view: VIEW, question: 'x' }), /429/);
 });
+
+test('confidential vaults: refused off the device, cautioned when unsaid, the browser model is neither', async () => {
+  const { confidentialGate, CONFIDENTIAL_REFUSAL } = await import('../llm/llm.mjs');
+  const off = { offDevice: true }, on = { offDevice: false };
+  assert.equal(confidentialGate({ confidential: true }, off).refuse, CONFIDENTIAL_REFUSAL);
+  assert.equal(CONFIDENTIAL_REFUSAL, 'This vault is marked confidential, so Ask is off. Dinis can change that.');
+  assert.match(confidentialGate({ confidential: null }, off).caution, /does not say whether it is confidential/);
+  assert.match(confidentialGate({}, off).caution, /does not say/);
+  assert.deepEqual(confidentialGate({ confidential: false }, off), { refuse: null, caution: null });
+  assert.deepEqual(confidentialGate({ confidential: true }, on), { refuse: null, caution: null });
+  let called = 0;
+  const p = { ...off, id: 'x', label: 'x', chat: async () => { called++; return { content: '' }; } };
+  await assert.rejects(ask({ provider: p, view: { ...VIEW, confidential: true }, question: 'q' }), (e) => e.code === 'ECONFIDENTIAL');
+  assert.equal(called, 0, 'nothing is sent for a confidential vault');
+  assert.equal(chromeLocal({}).offDevice, false);
+  assert.equal(sgVault({}).offDevice, true);
+  assert.equal(relay({ baseUrl: 'https://relay.example.com/v1', fetchFn: async () => ({}) }).offDevice, true);
+});

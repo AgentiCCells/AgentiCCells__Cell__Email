@@ -17,7 +17,7 @@ const HTML = fs.readFileSync(file, 'utf8');
 function mockVault(llmMode) {
   const k1 = 'k1.' + 'A'.repeat(120) + '.' + 'B'.repeat(64) + '.';
   const files = {
-    'manifest.json': JSON.stringify({ schema: 'crm.vault/1', synthetic: true, name: 'Ask test (mock)', owner: 'Team', created_at: '2026-12-01T01:00:00Z', twin: null }),
+    'manifest.json': JSON.stringify({ schema: 'crm.vault/1', synthetic: true, name: 'Ask test (mock)', owner: 'Team', created_at: '2026-12-01T01:00:00Z', twin: null, confidential: llmMode === 'confidential' ? true : llmMode === 'unsaid' ? undefined : false }),
     'crm/stages.json': JSON.stringify({ schema: 'crm.stages/1', stages: [{ id: 'new', name: 'New' }, { id: 'won', name: 'Won' }] }),
     'orgs/o01.json': JSON.stringify({ id: 'o01', name: 'Example Analytics (mock)', domain: 'analytics.example.com', kind: 'prospect' }),
     'people/p01.json': JSON.stringify({ id: 'p01', name: 'Ana Costa', emails: ['ana.costa@analytics.example.com'], org: 'o01', role: 'CTO' }),
@@ -108,6 +108,29 @@ function mockVault(llmMode) {
     await p.fill('#ask-q', 'Summarise'); await p.click('#ask-go');
     await p.waitForFunction(() => /declined/.test(document.querySelector('.ask-text')?.textContent || ''));
     check('decline', 'a declined consent prompt is said plainly', /Not sent: you declined the host's consent prompt/.test(await p.textContent('.ask-text')));
+    await p.close();
+  }
+  // Confidential vaults (cl-1.crm.vault-app's request, 1 Dec 2026): refused and nothing sent; a vault that does not say is cautioned.
+  {
+    const p = await open(1200, 'confidential');
+    await p.click('#ask-toggle'); await p.waitForFunction(() => /Ready/.test(document.querySelector('#ask-status').textContent));
+    check('confidential', 'the view carries confidential: true', await p.evaluate(() => window.__crmView.confidential === true));
+    check('confidential', 'Ask is off, and says why', (await p.textContent('#ask-gate')) === 'This vault is marked confidential, so Ask is off. Dinis can change that.' && await p.$eval('#ask-go', (x) => x.disabled) && await p.$eval('#ask-q', (x) => x.disabled));
+    await p.evaluate(() => { const q = document.querySelector('#ask-q'); q.disabled = false; q.value = 'Summarise'; document.querySelector('.ask-form').requestSubmit(); });
+    await p.waitForTimeout(300);
+    check('confidential', 'nothing sent even if the form is submitted', (await p.evaluate(() => window.__llm.calls.length)) === 0);
+    await p.close();
+  }
+  {
+    const p = await open(1200, 'unsaid');
+    await p.click('#ask-toggle'); await p.waitForFunction(() => /Ready/.test(document.querySelector('#ask-status').textContent));
+    check('unsaid', 'a one-line caution, and Ask still on', /does not say whether it is confidential/.test(await p.textContent('#ask-gate')) && !(await p.$eval('#ask-go', (x) => x.disabled)));
+    await p.close();
+  }
+  {
+    const p = await open(1200, 'ok');
+    await p.click('#ask-toggle'); await p.waitForFunction(() => /Ready/.test(document.querySelector('#ask-status').textContent));
+    check('ok', 'no caution when the vault says confidential: false', await p.$eval('#ask-gate', (x) => x.hidden));
     await p.close();
   }
   {
