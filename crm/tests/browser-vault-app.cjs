@@ -23,20 +23,30 @@ function mockVault() {
     'people/p1/notes/2026-12-01-hello.md': '# Coffee notes\n\nMet at the **meetup**; wants `slides`.\n\n- one\n- two\n\n<img src=x onerror="window.__xss=1">\n\nTheir code ' + k1('Q', 'R') + ' should be hidden.\n',
     'people/p2.json': JSON.stringify({ schema: 'crm.person/1', id: 'p2', name: 'Sam Legacy', emails: ['sam@example.org'], org: 'o1' }),
     'crm/keys/p1.json': JSON.stringify({ schema: 'crm.key/1', person: 'p1', code: k1('Z', 'Y'), fp: 'sha256:1111111111111111', enc_fp: 'sha256:2222222222222222', how: 'qr', verifier: k1('X', 'W'), verifier_fp: 'sha256:3333333333333333' }),
+    'people/p1/files/photo.png': 'PNG',
+    'people/p1/files/deck.pdf': '%PDF-1.4 made up',
+    'people/p1/files/huge.bin': 'big',
+    'people/p1/inbox/2026-12-01T09-00-00Z-a.json': JSON.stringify({ at: '2026-12-01T09:00:00Z', from: 'cl-1.maestro', subject: 'Key for you', body: 'here: ' + k1('M', 'N') }),
+    'people/p1/inbox/2026-12-01T10-00-00Z-b.eml': 'From: Pat <pat@example.org>\r\nTo: team@example.org\r\nSubject: Hello from Pat\r\nDate: Mon, 01 Dec 2026 10:00:00 +0000\r\n\r\n<b>bold?</b> <script>window.__xss=2</script> plain text\r\n',
     'index.html': '<html></html>', 'app.json': '{}', 'README.md': '# readme',
   };
+  const sizes = { 'people/p1/files/huge.bin': 6 * 1024 * 1024 };
+  // A 1x1 PNG.
+  const png = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0, 31, 21, 196, 137, 0, 0, 0, 13, 73, 68, 65, 84, 120, 218, 99, 252, 207, 192, 80, 15, 0, 4, 133, 1, 128, 132, 169, 140, 33, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130]);
+  window.__previews = [];
   const list = async (prefix) => {
     prefix = String(prefix || '').replace(/^\/+/, '');
     const kids = new Map();
     for (const p of Object.keys(files)) {
       if (!p.startsWith(prefix)) continue;
       const rest = p.slice(prefix.length), i = rest.indexOf('/');
-      if (i < 0) kids.set(rest, { path: '/' + p, name: rest, size: files[p].length, type: 'file' });
+      if (i < 0) kids.set(rest, { path: '/' + p, name: rest, size: sizes[p] ?? files[p].length, type: 'file' });
       else kids.set(rest.slice(0, i), { path: '/' + prefix + rest.slice(0, i), name: rest.slice(0, i), type: 'folder' });
     }
     return [...kids.values()];
   };
-  window.sg = { vfs: { list, readText: async (p) => { p = p.replace(/^\/+/, ''); if (!(p in files)) throw new Error('ENOENT'); return files[p]; } }, app: { writable: false }, ui: { preview: async () => ({ ok: true }) } };
+  window.sg = { vfs: { list, readText: async (p) => { p = p.replace(/^\/+/, ''); if (!(p in files)) throw new Error('ENOENT'); return files[p]; } }, app: { writable: false }, ui: { preview: async (p) => { window.__previews.push(p); return { ok: true }; } } };
+  window.sg.vfs.read = async (p) => { p = p.replace(/^\/+/, ''); if (sizes[p]) throw new Error('should not read a file over the cap'); if (p.endsWith('.png')) return png.buffer.slice(0); return new TextEncoder().encode(files[p]).buffer; };
 }
 
 (async () => {
@@ -79,6 +89,24 @@ function mockVault() {
       if (note.h !== 'Coffee notes' || note.strong !== 'meetup' || note.li !== 2) fails.push(`sg@${width}: the note's Markdown is not rendered (${JSON.stringify(note).slice(0, 120)})`);
       if (note.img || await p.evaluate(() => window.__xss)) fails.push(`sg@${width}: HTML in a note became markup`);
       if (/k1\.[A-Za-z0-9_-]{40,}/.test(note.text) || !note.text.includes('[hidden]')) fails.push(`sg@${width}: a key code in a note was not hidden`);
+      // files: the image loads as a thumbnail, the PDF previews in the host, the 6 MB file is not read
+      await p.waitForSelector('main .thumb img', { timeout: 5000 }).catch(() => fails.push(`sg@${width}: the image thumbnail did not load`));
+      const nat = await p.$eval('main .thumb img', (i) => i.complete && i.naturalWidth).catch(() => 0);
+      if (nat !== 1) fails.push(`sg@${width}: the thumbnail is not the image (${nat})`);
+      await p.click('main tr:has-text("deck.pdf") button:has-text("Preview")');
+      if (!(await p.evaluate(() => window.__previews)).some((x) => x.endsWith('deck.pdf'))) fails.push(`sg@${width}: the PDF did not go to sg.ui.preview`);
+      if (!(await text()).includes('6.0 MB')) fails.push(`sg@${width}: the large file's size is not shown`);
+      // inbox: newest first, summaries from the JSON and the .eml headers, HTML inert, key codes hidden
+      await p.$eval('main details.inbox-item', (e) => e.scrollIntoView());
+      await p.waitForFunction(() => [...document.querySelectorAll('main details.inbox-item summary')].every((s) => /Hello from Pat|Key for you|2026-12-01-x\.json/.test(s.textContent) && /\d{4}-\d\d-\d\d|x\.json/.test(s.textContent)), null, { timeout: 5000 }).catch(() => fails.push(`sg@${width}: inbox summaries not shown`));
+      const order = await p.$$eval('main details.inbox-item summary', (ss) => ss.map((s) => s.textContent));
+      if (order.some((t) => /\bnull\b|undefined/.test(t))) fails.push(`sg@${width}: null in an inbox summary`);
+      if (!/^2026-12-01 Hello from Pat/.test(order[0] || '')) fails.push(`sg@${width}: inbox not newest first (${order.join(' / ').slice(0, 100)})`);
+      for (const d of await p.$$('main details.inbox-item')) await d.evaluate((e) => { e.open = true; });
+      const inbox = await p.$$eval('main details.inbox-item', (ds) => ds.map((d) => d.innerText).join('\n'));
+      if (/k1\.[A-Za-z0-9_-]{40,}/.test(inbox)) fails.push(`sg@${width}: a key code in the inbox was not hidden`);
+      if (!inbox.includes('<script>') || await p.evaluate(() => window.__xss) || await p.$('main details.inbox-item b')) fails.push(`sg@${width}: HTML in an .eml became markup`);
+      if (!inbox.includes('pat@example.org')) fails.push(`sg@${width}: the .eml headers are not shown`);
       if (!t.includes('sha256:1111111111111111')) fails.push(`sg@${width}: the key fingerprint is not shown`);
     }
     await nav('Overview');

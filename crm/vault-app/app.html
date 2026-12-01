@@ -53,6 +53,7 @@ details summary{cursor:pointer;color:var(--mute);font-size:13px}
 .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px}
 input[type=search]{font:inherit;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);width:100%;max-width:340px;margin-bottom:10px}
 .md h4,.md h5,.md h6{margin:12px 0 6px}.md p{margin:0 0 10px}.md blockquote{margin:0 0 10px;padding-left:10px;border-left:3px solid var(--line);color:var(--mute)}.md code{background:var(--chip);padding:0 4px;border-radius:4px}details.note-doc summary{color:var(--ink);font-weight:600}
+.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin-bottom:10px}.thumb{margin:0;background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden}.thumb img,.thumb .ph{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:var(--chip)}.thumb .ph{display:flex;align-items:center;justify-content:center;color:var(--mute);font-size:13px}.thumb figcaption{padding:6px 8px;font-size:13px;overflow-wrap:anywhere}details.inbox-item summary{color:var(--ink)}details.inbox-item .when{color:var(--mute);font-size:13px}
 footer{padding:16px;color:var(--mute);font-size:12.5px;text-align:center}
 @media (max-width:560px){header h1{font-size:20px}dl.kv{grid-template-columns:1fr}dl.kv dt{margin-top:6px}
  .tw{background:none;border:0;overflow:visible}
@@ -189,6 +190,8 @@ function markdown(src) {
 }
 async function textOf(path) {
   if (RAWTEXT[path] != null) return RAWTEXT[path];
+  const known = ALL.find((x) => x.path === path);
+  if (known && known.size != null && known.size > 5 * 1024 * 1024) throw new Error('larger than 5 MB');
   if (!hasSg()) throw new Error('not in this demo');
   return (RAWTEXT[path] = await sg.vfs.readText(path));
 }
@@ -203,6 +206,85 @@ function noteDoc(f) {
     catch (e) { body.replaceChildren(h('p', { class: 'msg bad' }, 'Could not read it: ' + e.message)); done = false; }
   });
   return d;
+}
+
+// ---------- files and inbox, shown inline (read-only) ----------
+const MAX_BYTES = 5 * 1024 * 1024;   // cl-1.conductor.crm, 1 Dec 2026: cap what is loaded at 5 MB a file
+const IMG = /\.(png|jpe?g|gif|webp|avif|bmp|svg)$/i, TEXT = /\.(md|markdown|txt)$/i;
+const MIME = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', avif: 'image/avif', bmp: 'image/bmp', svg: 'image/svg+xml' };
+const tooBig = (f) => f.size != null && f.size > MAX_BYTES;
+const sizeText = (n) => (n == null ? '' : n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(0) + ' KB' : (n / 1048576).toFixed(1) + ' MB');
+const canRead = () => hasSg() && typeof sg.vfs.read === 'function';
+const canPreview = () => hasSg() && sg.ui && typeof sg.ui.preview === 'function';
+async function bytesOf(path) {
+  const b = await sg.vfs.read(path);
+  if (b && b.byteLength > MAX_BYTES) throw new Error(`larger than ${sizeText(MAX_BYTES)}`);
+  return b;
+}
+const preview = (f) => (canPreview() ? h('button', { class: 'link', type: 'button', onclick: () => sg.ui.preview(f.path).catch((e) => sg.ui.message?.('Could not preview: ' + e.message, 'error')) }, 'Preview') : null);
+// Thumbnails load when they come near the screen; without IntersectionObserver they load at once.
+let thumbObserver = null;
+function whenNear(el, fn) {
+  if (!('IntersectionObserver' in window)) { fn(); return; }
+  thumbObserver ||= new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { thumbObserver.unobserve(e.target); e.target.__load?.(); } }), { rootMargin: '300px' });
+  el.__load = fn; thumbObserver.observe(el);
+}
+function thumb(f) {
+  const box = h('figure', { class: 'thumb' }, h('div', { class: 'ph' }, tooBig(f) ? 'Too large to show' : 'Image'), h('figcaption', {}, f.name, ' ', h('span', { class: 'note' }, sizeText(f.size)), ' ', preview(f)));
+  if (!tooBig(f) && canRead()) whenNear(box, async () => {
+    try {
+      const b = await bytesOf(f.path), ext = f.name.split('.').pop().toLowerCase();
+      const img = h('img', { alt: f.name, loading: 'lazy' });
+      img.src = URL.createObjectURL(new Blob([b], { type: MIME[ext] || 'application/octet-stream' }));
+      box.firstChild.replaceWith(img);
+    } catch (e) { box.firstChild.textContent = 'Could not show: ' + e.message; }
+  });
+  return box;
+}
+function filesPanel(list) {
+  if (!list.length) return h('p', { class: 'note' }, 'No files.');
+  const imgs = list.filter((f) => IMG.test(f.name)), texts = list.filter((f) => TEXT.test(f.name)), rest = list.filter((f) => !IMG.test(f.name) && !TEXT.test(f.name));
+  return h('div', {},
+    imgs.length ? h('div', { class: 'thumbs' }, imgs.map(thumb)) : null,
+    texts.map(noteDoc),
+    rest.length ? table([['File', (f) => f.name, 'wrap'], ['Size', (f) => sizeText(f.size)], ['Open', (f) => preview(f) || h('span', { class: 'note' }, 'in the vault browser')]], rest) : null);
+}
+
+// The inbox viewer: one list for a folder of messages, .json records (no schema yet) or .eml mail (EmailFS, later:
+// mail/<agent>/inbox, done, outbox). Each opens in place; HTML stays text and key-shaped text is hidden.
+function emlParts(text) {
+  const t = String(text).replace(/\r\n?/g, '\n'), cut = t.indexOf('\n\n');
+  const head = (cut < 0 ? t : t.slice(0, cut)).replace(/\n[ \t]+/g, ' '), body = cut < 0 ? '' : t.slice(cut + 2);
+  const hdr = {};
+  for (const l of head.split('\n')) { const m = /^([A-Za-z-]+):\s*(.*)$/.exec(l); if (m && !(m[1].toLowerCase() in hdr)) hdr[m[1].toLowerCase()] = m[2]; }
+  const multipart = /multipart\//i.test(hdr['content-type'] || '');
+  return { hdr, body: multipart ? '(a multipart message: open it in the vault browser for its parts)' : body };
+}
+function inboxSummary(f, text) {
+  if (/\.eml$/i.test(f.name)) { const { hdr } = emlParts(text); return { when: hdr.date || '', from: hdr.from || '', what: hdr.subject || '(no subject)' }; }
+  try {
+    const j = JSON.parse(text), pick = (...k) => k.map((x) => j[x]).find((x) => typeof x === 'string' && x) || '';
+    return { when: pick('at', 'date', 'sent_at', 'received_at', 'created_at'), from: pick('from', 'by', 'sender', 'author'), what: pick('subject', 'title', 'summary', 'kind', 'type') || f.name };
+  } catch { return { when: '', from: '', what: f.name }; }
+}
+function inboxItem(f) {
+  const head = h('summary', {}, f.name), body = h('div', {}, h('p', { class: 'note' }, tooBig(f) ? 'Too large to show here.' : 'Opening…'));
+  const d = h('details', { class: 'inbox-item card' }, head, body);
+  if (tooBig(f) || !(hasSg() || RAWTEXT[f.path] != null)) return d;
+  whenNear(d, async () => {
+    try {
+      const t = await textOf(f.path), s = inboxSummary(f, t);
+      const d0 = Date.parse(s.when), whenText = s.when ? (isNaN(d0) ? s.when : new Date(d0).toISOString().slice(0, 10)) : '';
+      head.replaceChildren(...[h('span', { class: 'when' }, whenText), ' ', h('strong', {}, unsecret(s.what)), s.from ? h('span', { class: 'note' }, ' from ', unsecret(s.from)) : null].filter(Boolean));
+      if (/\.eml$/i.test(f.name)) { const { hdr, body: b } = emlParts(t); body.replaceChildren(kv([['From', hdr.from], ['To', hdr.to], ['Cc', hdr.cc], ['Date', hdr.date], ['Subject', hdr.subject]].map(([k, v]) => [k, v && unsecret(v)])), h('pre', {}, unsecret(b))); }
+      else { let j = null; try { j = JSON.parse(t); } catch {} body.replaceChildren(j ? h('pre', {}, JSON.stringify(redact(j), null, 2)) : h('pre', {}, unsecret(t))); }
+    } catch (e) { body.replaceChildren(h('p', { class: 'msg bad' }, 'Could not read it: ' + e.message)); }
+  });
+  return d;
+}
+function inboxPanel(list) {
+  if (!list.length) return h('p', { class: 'note' }, 'Nothing in the inbox.');
+  return h('div', {}, [...list].sort((a, b) => b.name.localeCompare(a.name)).map(inboxItem));
 }
 
 // ---------- state and routing (in-page; never assigns location.hash) ----------
@@ -290,7 +372,7 @@ const VIEW_FNS = {
       h('h3', {}, 'Actions'), actionsTable(acts, false),
       h('h3', {}, 'Drafts'), draftsTable(ob, twinDrafts),
       h('h3', {}, 'Their folder'),
-      f ? h('div', {}, h('h4', {}, 'Notes'), f.notes.length ? [...f.notes].sort((a, b) => b.name.localeCompare(a.name)).map(noteDoc) : h('p', { class: 'note' }, 'No notes.'), ['files', 'inbox'].map((k) => [h('h4', {}, k[0].toUpperCase() + k.slice(1)), filesTable(f[k])]))
+      f ? h('div', {}, h('h4', {}, 'Notes'), f.notes.length ? [...f.notes].sort((a, b) => b.name.localeCompare(a.name)).map(noteDoc) : h('p', { class: 'note' }, 'No notes.'), h('h4', {}, 'Files'), filesPanel(f.files), h('h4', {}, 'Inbox'), inboxPanel(f.inbox))
         : h('p', { class: 'note' }, `No folder yet (people/${id}/notes, files, inbox).`),
     );
   },
