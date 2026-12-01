@@ -162,7 +162,7 @@ async function mailFixture() {
       if (/k1\.[A-Za-z0-9_-]{40,}/.test(cv) || /"(code|verifier|sig)":"(?!\[hidden\])/.test(cv)) fails.push(`${mode}@${width}: __crmView on ${v} carries a secret`);
       if (v === 'Keys' && mode === 'sg' && !cv.includes('sha256:1111111111111111')) fails.push(`${mode}@${width}: __crmView on Keys lacks the fingerprint`);
     }
-    if (mode === 'sg') { await nav('People'); await p.click('main table .link:has-text("Pat Example")'); const cv = await p.evaluate(() => window.__crmView); if (cv.title !== 'Pat Example' || !cv.records.some((x) => x.kind === 'key' && x.data.fp === 'sha256:1111111111111111' && !('code' in x.data))) fails.push(`${mode}@${width}: __crmView on a person is wrong`); }
+    if (mode === 'sg') { await nav('People'); await p.click('main table .link:has-text("Pat Example")'); const cv = await p.evaluate(() => window.__crmView); if (cv.title !== 'Pat Example' || cv.confidential !== false || !cv.records.some((x) => x.kind === 'key' && x.data.fp === 'sha256:1111111111111111' && !('code' in x.data))) fails.push(`${mode}@${width}: __crmView on a person is wrong`); }
     const sw = await p.evaluate(() => document.documentElement.scrollWidth);
     if (sw > width + 1) fails.push(`${mode}@${width}: horizontal scroll (${sw} px)`);
     if (mode === 'sg') {

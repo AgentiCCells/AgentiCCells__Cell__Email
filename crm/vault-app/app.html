@@ -448,7 +448,7 @@ function renderNav() {
   document.getElementById('nav').replaceChildren(...main.map(btn), ...(more.length ? [h('span', { class: 'more' }, 'More'), ...more.map(btn)] : []));
 }
 // ---------- what the current view shows, for a panel that talks about it (cl-1.crm.llm, 1 Dec 2026) ----------
-// window.__crmView = { title, vault, view, records: [{ kind, data }] }: only what this view shows, already redacted
+// window.__crmView = { title, vault, confidential (the manifest's: true, false or null when unsaid), view, records: [{ kind, data }] }: only what this view shows, already redacted
 // (redact(): secret-named fields and key-shaped text become [hidden]); key records carry fingerprints only. A panel must
 // read this, never V or RAWTEXT. Set on every render.
 const keyView = (k) => ({ person: k.person, label: k.label, fp: k.fp, enc_fp: k.enc_fp, how: k.how, verified_by: k.verified_by, verified_at: k.verified_at });
@@ -479,8 +479,9 @@ function viewContext(r) {
 function publishView(r) {
   try {
     const [title, records] = viewContext(r);
-    window.__crmView = Object.freeze({ title: unsecret(String(title)), vault: V.manifest?.name || null, view: r.view, records: records.map((x) => ({ kind: x.kind, data: redact(x.data) })) });
-  } catch (e) { window.__crmView = Object.freeze({ title: 'unavailable', vault: V?.manifest?.name || null, view: r.view, records: [], error: e.message }); }
+    const conf = V.manifest?.confidential;
+    window.__crmView = Object.freeze({ title: unsecret(String(title)), vault: V.manifest?.name || null, confidential: conf === true ? true : conf === false ? false : null, view: r.view, records: records.map((x) => ({ kind: x.kind, data: redact(x.data) })) });
+  } catch (e) { window.__crmView = Object.freeze({ title: 'unavailable', vault: V?.manifest?.name || null, confidential: V?.manifest?.confidential === false ? false : true, view: r.view, records: [], error: e.message }); }
   try { window.dispatchEvent(new CustomEvent('crm:view')); } catch (e) {}
 }
 
