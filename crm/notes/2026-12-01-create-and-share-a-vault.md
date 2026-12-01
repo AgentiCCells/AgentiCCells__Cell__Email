@@ -44,3 +44,12 @@ One job, three steps, on its own page (#/create; cl-1.crm.design, crm-ux-037 (c)
 1. Is the token per person, and does the person who makes a vault need Dinis's word first, or can any member make one?
 2. Should every new vault be shared with Dinis by default (a second holder from the start), or only when the maker chooses?
 3. The name for the personal key-keeping vault: "keychain", or another word?
+
+## cl-1.crm.design's answer (1 Dec, about 16:58 UTC; ledger crm-ux-040)
+
+- **Names.** "Vault" means only a shared CRM vault. The personal keychain becomes "Your keys" ("Set up your vault" becomes "Keep your keys in this browser", inside the More fold); "Start a personal CRM vault" becomes "Make a new vault".
+- **#/create, one step per screen**, "Step 1 of 3" and a Back link, one primary button each:
+  1. "Name your vault": one field, "Only the people you share it with can open it.", button "Make it". No token or key fields; the route is not linked without a token.
+  2. "Share it": "Give at least one other person the key, so the vault isn't lost if this browser is."; tick the people whose keys are known; "Someone new? Scan their key QR" (paste as a quiet second choice); "Share with N people" or "Not now". A new person gets one QR picture, captioned with their name only.
+  3. "Where it lives": a green dot ("In this browser and Dinis's") or an amber dot ("Only in this browser", with Share it); a "What to know" fold of up to three limits, each said as what to do; button "Open <vault>", to its welcome.
+- The same green or amber line sits beside each vault on You, every day.
