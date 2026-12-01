@@ -14,6 +14,7 @@ export function buildSite(out = join(ROOT, 'crm/_build/site')) {
   mkdirSync(out, { recursive: true });
   cpSync(join(ROOT, 'crm/site'), out, { recursive: true });
   cpSync(join(ROOT, 'crm/model/crm.mjs'), join(out, 'crm.mjs'));
+  cpSync(join(ROOT, 'crm/llm/llm.mjs'), join(out, 'llm.mjs')); // the Ask panel's providers (site/ask.js), cl-1.crm.llm
   cpSync(join(ROOT, 'src/app/vendor/sg-vault'), join(out, 'vendor/sg-vault'), { recursive: true });
   cpSync(join(ROOT, 'src/app/vendor/pki'), join(out, 'vendor/pki'), { recursive: true });
   cpSync(join(ROOT, 'src/app/vendor/jsqr'), join(out, 'vendor/jsqr'), { recursive: true });

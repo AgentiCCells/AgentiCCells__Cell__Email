@@ -59,12 +59,17 @@ Your keys and your data stay in your browser. The page talks only to the vault s
 
 Press **Link** on a thread. The page shows the exact file it will write and where. Only **Write it** writes: one file, one commit, to your own CRM vault, never to the mail twin. **Unlink** removes it the same way. The vault keeps both in its history.
 
+## Ask about a page
+
+**Ask** (top bar) opens a panel where you can ask a model about the page you are on: a company, the lead board, Today, Follow-ups or Contacts. The model gets only the records that page shows, from the demo or a vault you opened, with secrets and keys replaced by `[hidden]`. **Show what is sent** shows the exact text first, and nothing is sent until you press Ask. On this site the only model is the one built into the browser (Chrome's built-in model, where the browser and computer have it). It runs on your device, so nothing leaves the browser, and it costs nothing. If there is none, the panel says so. Models through OpenRouter are offered in the CRM vault app, where the SG/Vault host holds the key; this site holds no key. Every answer is labelled as written by a model, with its cost and where the cost came from. **Read aloud** uses only voices on your device, and starts by saying a model wrote the answer.
+
 ## Requests to the keeper (the feedback loop)
 
 The **Requests** page (`send/`) lets you ask the CRM's keeper agent for something: a change, contacts to add, a workflow, a bug. Your request is sealed to the keeper and signed with your own key, which stays in your browser; the keeper answers on the same page, readable only there. It follows the Sovereign Website /send/ pattern. Until the keeper's inbox and your key exist, the page says so and sends nothing.
 
 ## For developers
 
+- `llm/llm.mjs` and `site/ask.js`: the Ask panel. One provider interface (on the device, the SG/Vault host, or a relay that holds the key), what the model is given, cost and narration. Tests: `node --test crm/tests/llm.test.mjs` and `node crm/tests/browser-ask.cjs <folder>`. Design: `notes/2026-12-01-llm-findings-and-design.md`.
 - `model/crm.mjs`: the CRM's records (`crm.stages/1`, `crm.lead/1`, `crm.link/1`), their checks, and what the pages show. The same code runs in Node and the browser. Draft state, last contact and follow-ups are worked out from the mail and drafts, never stored.
 - `model/generate.mjs`, `sim/build-crm.mjs`: synthetic CRM records for the shared demo twin, from its seed. They write only `crm/`, and refuse a folder not marked synthetic.
 - `site/`: the pages. `site/vault.js` reads and writes vaults through the Email Cell's pinned vault library; `site/demo/twin.json` is the demo bundle.

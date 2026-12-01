@@ -75,9 +75,15 @@ export function messagesFor(question, context, history = []) {
 // reported: a cost the provider returned (OpenRouter usage.cost, sg.llm cost.value). Reported wins over an estimate.
 export function costOf({ usage, price, reported, source } = {}) {
   if (typeof reported === 'number' && isFinite(reported)) return { usd: reported, source: source || 'provider', estimated: false };
-  if (usage && price) return { usd: (usage.in || 0) * price.in + (usage.out || 0) * price.out, source: 'list price', estimated: true };
+  if (usage && price) return { usd: (usage.in || 0) * price.in + (usage.out || 0) * price.out, source: price.source ? `list price, ${price.source}` : 'list price', estimated: true };
   return { usd: null, source: 'unknown', estimated: true };
 }
+
+// List prices with where and when they were read (proposal to Dinis: the default model, 1 Dec 2026).
+export const DEFAULT_MODEL = 'anthropic/claude-haiku-5.5';
+export const PRICES = {
+  'anthropic/claude-haiku-5.5': { in: 0.10e-6, out: 0.50e-6, source: 'OpenRouter /api/v1/models, 1 Dec 2026' },
+};
 
 export function formatCost(c) {
   if (!c || c.usd === null || c.usd === undefined) return 'cost unknown';
@@ -102,7 +108,8 @@ export function ledger() {
 // ---------- labels ----------
 export function answerLabel(res, provider, at = new Date()) {
   const when = new Date(at).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
-  return `Written by a model: ${res.model || 'unknown model'} via ${provider.label}, ${when}, ${formatCost(res.cost)}`;
+  const src = res.cost?.source && res.cost.usd !== null ? ` (cost source: ${res.cost.source})` : '';
+  return `Written by a model: ${res.model || 'unknown model'} via ${provider.label}, ${when}, ${formatCost(res.cost)}${src}`;
 }
 
 // ---------- narration ----------
