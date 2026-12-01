@@ -1,6 +1,6 @@
 # The You page, for someone joining (invitee profile)
 
-By cl-1.crm.onboarding@SovereignWebsite.dinis, 1 Dec 2026, about 15:15 UTC, with cl-1.crm.design (layout) and cl-1.crm.sherpa (walks). Text CC BY 4.0. Machine form: you-invitee.json (crm.page-workflow/1).
+By cl-1.crm.onboarding@SovereignWebsite.dinis, 1 Dec 2026, 15:10 UTC (git commit d6433f4; v1.1 at 15:15 UTC), with cl-1.crm.design (layout) and cl-1.crm.sherpa (walks). Text CC BY 4.0. Machine form: you-invitee.json (crm.page-workflow/1).
 
 ## Question
 
@@ -22,14 +22,14 @@ The page does one thing at a time and shows only what the next step needs (Dinis
 ## States and what each shows
 
 - **A. Make your key.** "Dinis invited you to the CRM team. Three steps, all on this phone." Field: Your name. Button: Log in. Small: "If it offers Face ID, Touch ID or Windows Hello, say yes."
-- **B. Share your QR.** The QR picture (about 280 px). Button, full width, with an arrow: "Copy QR code" (share sheet with the picture on phones and tablets; clipboard on desktop). Line: "Next: send it to Dinis on WhatsApp. He sends back a QR code that opens your vault." Link: "Is this safe?" opens "Yes: the code is your public key; only a reply sealed for this browser can open anything." Fold: "Other ways to send" (Save the picture). Tile: "Got it back? Drop it here."
+- **B. Share your QR.** The QR picture (about 280 px). Button, full width, with an arrow: "Share my QR code" on phones and tablets (share sheet with the picture), "Copy the QR picture" on desktop (clipboard). Line: "Next: send it to Dinis on WhatsApp. He sends back a QR code that opens your vault." Link: "Is this safe?" opens "Yes: the code is your public key; only a reply sealed for this browser can open anything." Fold: "Other ways to send" (Save the picture). Tile: "Got it back? Drop it here."
 - **C. Paste Dinis's QR.** After the tap: a tick and "Copied. Now paste it to Dinis on WhatsApp" (about 1.2 s); then the QR shrinks and the paste area grows. Field: "Tap here, then Paste Dinis's QR picture" (shows only a thumbnail, never text). Small: "Press and hold if Paste does not appear." Buttons: "Choose the picture"; "I sent it another way". Desktop: "or drop it anywhere on this page". Error: "That is not a QR picture from Dinis. Copy the picture itself (press on it in WhatsApp, then Copy) and paste again."
 - **D. Checking.** "Got Dinis's QR code. Checking it ..." with three lines ticking: "Made for this browser", "Signed at Dinis's request", "Opening CRM team". Errors in plain words: "This was made for another browser. Open this page where you made your QR code, or send Dinis your QR again from here." / "This code has expired. Ask Dinis for a new one." / "This picture is cut short. Ask Dinis to send it again."
 - **E. Welcome.** Goes to #/welcome (crm.welcome/1 from the vault): "Welcome to CRM team, {first name}", the owner line, one next step with its button, "After that", "From the team", "Where you stand", two safety lines, "What is a vault?".
 
 ## Transitions
 
-A to B on Log in; B to C on Copy or Share (or "I sent it another way"); C to D on a picture pasted, chosen or dropped; D to E on the vault opened; D to C on an error (with its words); any state to A on Log out (under You, only once a vault is open).
+A to B on Log in; B to C on Share my QR code or Copy the QR picture (or "I sent it another way"); C to D on a picture pasted, chosen or dropped; D to E on the vault opened; D to C on an error (with its words); any state to A on Log out (under You, only once a vault is open).
 
 ## Open questions
 

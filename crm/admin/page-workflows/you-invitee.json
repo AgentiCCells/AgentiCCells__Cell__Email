@@ -21,12 +21,13 @@
   ],
   "transitions": [
     { "from": "A", "to": "B", "on": "Log in" },
-    { "from": "B", "to": "C", "on": "Copy QR code, Share, or I sent it another way" },
+    { "from": "B", "to": "C", "on": "Share my QR code (phones, tablets), Copy the QR picture (desktop), or I sent it another way" },
     { "from": "C", "to": "D", "on": "picture pasted, chosen or dropped" },
     { "from": "D", "to": "E", "on": "vault opened" },
     { "from": "D", "to": "C", "on": "error, shown in plain words" }
   ],
   "versions": [
-    { "v": "v1", "at": "2026-12-01T15:15Z", "what": "First workflow: states A to E, QR pictures only, paste-first, welcome after the vault opens", "why": "Dinis's 1 Dec memo (about 15:03 UTC) and first run case-ad771f (vault opened 14:57 iPad clock)", "by": "cl-1.crm.onboarding@SovereignWebsite.dinis", "ref": "crm/notes/2026-12-01-dinis-memo-pages-as-workflows.md" }
+    { "v": "v1", "at": "2026-12-01T15:10:14Z", "what": "First workflow: states A to E, QR pictures only, paste-first, welcome after the vault opens", "why": "Dinis's 1 Dec memo (about 15:03 UTC) and first run case-ad771f (vault opened 14:57 iPad clock)", "by": "cl-1.crm.onboarding@SovereignWebsite.dinis", "ref": "crm/notes/2026-12-01-dinis-memo-pages-as-workflows.md" },
+    { "v": "v1.1", "at": "2026-12-01T15:15:00Z", "what": "State B button text: Share my QR code (phones, tablets) / Copy the QR picture (desktop); times taken from git", "why": "cl-1.crm.design review of the first mock-up", "by": "cl-1.crm.onboarding@SovereignWebsite.dinis", "ref": "https://claude.ai/artifact/KSM4WQpJfAo7p2TPs3s61k" }
   ]
 }
