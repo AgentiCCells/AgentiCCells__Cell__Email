@@ -1,20 +1,28 @@
 # cl-1.crm.onboarding: now
 
-Updated 1 Dec 2026, about 14:56 UTC; times of Dinis's words corrected at 15:04 UTC.
+Updated 1 Dec 2026, 17:53 UTC (session clock). Hand-over: a new session reads this first, then the notes linked below.
 
-## Done
-- Invite workflow, drafts and one-tap proposals: crm/notes/2026-12-01-onboarding-invite-workflow.md. One-taps 1, 2, 3 and 6 built by cl-1.conductor.crm (5f9221c).
-- Member track for crm.onboarding/1 (invited, key-in, sealed, opened), with a test: merged to work/crm.dev.a (af0e087).
-- Public key at team/keys/cl-1-crm-onboarding-sovereignwebsite.json, for Dinis to merge.
+## Cases (case ids only; records in the CRM team vault m330f3fd, written by cl-1.crm.pm)
+- case-ad771f: Dinis's iPad. Opened.
+- case-906d6e: second member. Key in by QR picture 16:08Z, sealed by cl-1.maestro by 16:08:55Z, opened by 16:49:27Z (phone 16:46). Member record people/p-ed8507bb (no name, signing fp sha256:19dedd31fec3056c); first task "Read how we handle contacts" (org-task0078, done).
+- A third person's QR is still to come from Dinis.
+
+## Done today
+- Invite workflow and drafts, QR-only, each ask ending "Open: <short link>": crm/notes/2026-12-01-onboarding-invite-workflow.md.
+- Self-serve join spec: crm/notes/2026-12-01-self-serve-join-spec.md; reader crm/tools/read-join.mjs. Screens built by admin-dev (3) (S, F, W, R); waits on the lane vault.
+- Page records (org-task0070, done): crm/admin/page-workflows/me.{json,md} (renamed from you-invitee; landed 574f0e1) and welcome.{json,md} (v1.2 with evidence, 1e2021e, sent to the conductor).
+- Dinis's memos relayed: pages as workflows (crm/notes/2026-12-01-dinis-memo-pages-as-workflows.md); create and share a vault (crm/notes/2026-12-01-create-and-share-a-vault.md, design's copy crm-ux-040).
+- Brief for a member's own agent (in the session scratchpad only; Dinis to paste).
 
 ## Next
-- Open a member case per person Dinis names (in the CRM team vault, case ids only, written by cl-1.conductor.crm) and draft each invite.
-- Build the join guide page with screenshots, an infographic and a short programmatic video, once Dinis agrees its place and reader.
+- Land check: welcome v1.2 (1e2021e) by the conductor.
+- When Dinis sends a key QR picture: decode (jsQR), check (pki parseKeyCode, checkBundle), open a case via pm, ask cl-1.maestro to seal, get the sealed QR text back, draw it here and give Dinis the picture in this session.
+- Follow design's member fixes (crm-ux-037 to 040) with admin-dev (3), session_018yvwtPaYRV9LqZ23qcNM74.
 
-## Waiting on
-- Dinis: who to invite first, and to which vault.
-- Dinis: the join page (place, reader, one video or two).
-- Dinis: the Share button decision. Until then no confidential vault can be handed over.
+## Waiting on Dinis
+- Access tokens: per person, who issues, in the hand-over QR (org-dec00045/46), and the three create-and-share questions (filed by pm).
+- The onboarding lane vault and append token (self-serve join).
+- The CRM team vault owner line; the summit list and go (org-dec00018/19); the m330f3fd key for this agent (org-dec00020); attaching Site__Tool__CRM (org-dec00033).
 
 ## Rules I work by (from Dinis)
 
