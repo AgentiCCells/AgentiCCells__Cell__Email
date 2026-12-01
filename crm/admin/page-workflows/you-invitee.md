@@ -32,7 +32,7 @@ The page does one thing at a time and shows only what the next step needs (Dinis
 
 - **S. Send my key.** Big button "Send my key" (56 px on phones), line: "It goes to Dinis's onboarding assistant, sealed so only it can read it." On success a tick and "Sent". Error: "Your key did not send. Check your connection and press Send my key again."
 - **F. Show Dinis it is you.** A mini QR of this browser's fingerprint (160 px phones, 140 desktop), button "Share this with Dinis" (share sheet with the picture; desktop: Copy the picture, Save the picture). Small and quiet: "If Dinis asks, read this out:" and the fingerprint in four groups of four. Nothing to type.
-- **W. Waiting.** "Waiting for Dinis to confirm it's you", a slow pulsing dot (static with reduced motion), "Last checked {time}", "You can close this page. When you come back, your vault opens by itself." Checks for/<fp>/ on each visit and every 30 s. After 24 hours: "Still waiting. Send Dinis the picture again, or ask him to check his WhatsApp."
+- **W. Waiting.** "Waiting for Dinis to confirm it's you", a slow pulsing dot (static with reduced motion), "Last checked {time}", "You can close this page. When you come back, your vault will be ready to open." Checks for/<fp>/ on each visit and every 30 s. After 24 hours: "Still waiting. Send Dinis the picture again, or ask him to check his WhatsApp."
 - **R. Your vault is ready.** "{by} confirmed it's you." One button "Open {vault name}", with a passkey hint; tab title "Ready: {vault name}". Opening needs a press, because Safari asks for the passkey only on a press. If the passkey is cancelled, a plain message and the button stays.
 
 ## Transitions
