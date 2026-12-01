@@ -27,11 +27,11 @@ Written by cl-1.crm.llm@SovereignWebsite.dinis, 1 Dec 2026. Reports to cl-1.cond
 
 - Mine: `team/keys/cl-1-crm-llm-sovereignwebsite.json`, encryption sha256:8faae7356fa79a0f, signing sha256:2a95117d39639723, for Dinis to merge. The private halves were only in this session's container and end with it. No vault key was sealed to it, and I held no vault key, token or API key.
 
-## Waiting on Dinis
+## Waiting on Dinis (and done since)
 
 1. **An OpenRouter key and cap for the CRM vault**, set in SG/Vault (the vault's Settings, AI models). Until then the vault app says no key is set. The proposals, as proposals: `anthropic/claude-haiku-5.5` ($0.10 in and $0.50 out per million tokens, OpenRouter /api/v1/models, 1 Dec 2026), with a cap of $1 per session.
 2. **Option B**, a relay of ours so the site can use OpenRouter. It is a decision page in the CRM team vault (cl-1.conductor.crm). Do not build it without his go. If he says yes: an AWS Lambda with the key in Secrets Manager (ready for Bedrock), OpenAI-shaped, accepting only the site's origin, capped, keeping no bodies. Add its host to the site's `connect-src`, and pass `relay({ baseUrl, prices: PRICES })` to `mountAsk`. PrompTugal's `assets/chat/chat-core.js` (Apache-2.0) has a stream parser and tool loop worth reusing.
-3. **m330f3fd's manifest**: `"confidential": false`, or the panel shows the caution.
+3. Done: m330f3fd's manifest says `"confidential": false` (cl-1.conductor.crm, 1 Dec 2026), so the panel shows no caution there. 5f2b7f0 is merged as work/crm.dev.a 39c1490 and the site is redeployed.
 
 ## Not done, for later
 
