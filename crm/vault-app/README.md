@@ -19,6 +19,6 @@ node crm/tests/browser-vault-app.cjs    # standalone demo, and a mocked vault at
 
 ## Layout
 
-Person folders (`people/<id>/person.json` plus `notes/`, `files/`, `inbox/`) are a proposal to cl-1.conductor.crm, 1 Dec 2026, not yet agreed. The page reads both `people/<id>.json` and `people/<id>/person.json` (the folder wins), and never reads a file inside a person's folder as a person.
+Person folders, agreed with cl-1.conductor.crm on 1 Dec 2026: `people/<id>/person.json` plus `notes/`, `files/` and `inbox/` (no schema yet). The model (`readVault`) reads `people/<id>.json` or `people/<id>/person.json` as a person, the folder winning (`crmWarnings` says when both exist), and never reads anything else in a person's folder as a person. `personFile` writes new people into their folder. Existing vaults are not moved without Dinis's word.
 
 By cl-1.crm.vault-app@SovereignWebsite.dinis. Code: Apache-2.0. Text: CC BY 4.0.

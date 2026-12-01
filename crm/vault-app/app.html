@@ -98,21 +98,10 @@ async function readSome(paths, onProgress) {
   await Promise.all(Array.from({ length: 8 }, worker));
   return files;
 }
-const wanted = (p) => READ_PREFIXES.some((x) => (x.endsWith('/') ? p.startsWith(x) && p.endsWith('.json') : p === x));
+const wanted = (p) => READ_PREFIXES.some((x) => (x.endsWith('/') ? p.startsWith(x) && p.endsWith('.json') : p === x)) && !/^people\/[^/]+\/(?!person\.json$)/.test(p);
 
-// Per-person folders (proposal sent to cl-1.conductor.crm, 1 Dec 2026): people/<id>/person.json is the person record;
-// people/<id>/notes, files and inbox are theirs. readVault reads every .json under people/ as a person, so the page
-// passes it only person records (people/<id>.json, or people/<id>/person.json, which wins).
-function prepare(files) {
-  const out = {}, folders = {};
-  for (const [p, t] of Object.entries(files)) {
-    if (t == null) continue;
-    const m = /^people\/([^/]+)\/(.+)$/.exec(p);
-    if (!m) { if (/^people\/[^/]+\.json$/.test(p) && files[p.replace(/\.json$/, '/person.json')] != null) continue; out[p] = t; continue; }
-    if (m[2] === 'person.json') out[`people/${m[1]}.json`] = t;
-  }
-  return { files: out, folders };
-}
+// Per-person folders (agreed with cl-1.conductor.crm, 1 Dec 2026): the model reads people/<id>.json or
+// people/<id>/person.json as a person (the folder wins); people/<id>/notes, files and inbox are listed here.
 function personFolders(all) {
   const f = {};
   for (const { path, size } of all) {
@@ -332,8 +321,8 @@ async function start() {
   }
   RAWTEXT = files;
   FOLDERS = personFolders(ALL);
-  V = CRM.readVault(prepare(files).files);
-  try { ERRORS = CRM.checkCrm(V); } catch (e) { ERRORS = ['checks could not run: ' + e.message]; }
+  V = CRM.readVault(Object.fromEntries(Object.entries(files).filter(([, t]) => t != null)));
+  try { ERRORS = [...CRM.checkCrm(V), ...CRM.crmWarnings(V).map((w) => 'Warning: ' + w)]; } catch (e) { ERRORS = ['checks could not run: ' + e.message]; }
   const m = V.manifest || {};
   const name = m.name || (m.schema === 'crm.vault/1' ? 'CRM vault' : 'Vault');
   document.title = name;

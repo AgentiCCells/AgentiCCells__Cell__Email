@@ -507,3 +507,31 @@ test('dashboard: what needs me, tiles that match the board filters, recent event
   assert.deepEqual(filterBoard(rows, { q: 'late' }, now).map((r) => r.name), ['Late Ltd']);
   assert.equal(dashboard(v, now).needsYou.length, 0);
 });
+
+test('people: people/<id>.json or people/<id>/person.json, the folder wins, nothing else under people/ is a person', async () => {
+  // Per-person folders, agreed with cl-1.conductor.crm on 1 Dec 2026. By cl-1.crm.vault-app@SovereignWebsite.dinis.
+  const { personFile, personPath, crmWarnings } = await import('../model/crm.mjs');
+  const org = { schema: 'crm.org/1', id: 'o01', name: 'Example Analytics', domain: 'analytics.example.com' };
+  const person = (id, name, email) => JSON.stringify({ schema: 'crm.person/1', id, name, emails: [email], org: 'o01' });
+  const files = {
+    'orgs/o01.json': JSON.stringify(org),
+    'people/p01.json': person('p01', 'Ana Old', 'ana@analytics.example.com'),
+    'people/p01/person.json': person('p01', 'Ana New', 'ana@analytics.example.com'),
+    'people/p01/inbox/2026-12-01T10-00-00Z-x.json': JSON.stringify({ id: 'not-a-person', name: 'Inbox item' }),
+    'people/p01/notes/2026-12-01-coffee.json': JSON.stringify({ name: 'not a person either' }),
+    'people/p02.json': person('p02', 'Bruno Legacy', 'bruno@analytics.example.com'),
+    'people/p03/person.json': person('p03', 'Carla Folder', 'carla@analytics.example.com'),
+  };
+  const v = readVault(files);
+  assert.deepEqual(v.people.map((p) => p.name).sort(), ['Ana New', 'Bruno Legacy', 'Carla Folder']);
+  assert.deepEqual(checkCrm(v), []);
+  assert.deepEqual(crmWarnings(v), ['person p01: both people/p01.json and people/p01/person.json exist; the folder\'s is used']);
+  assert.equal(personPath(v, 'p02'), 'people/p02.json');
+  assert.equal(personPath(v, 'p03'), 'people/p03/person.json');
+  assert.equal(personPath(v, 'p99'), 'people/p99/person.json');
+  const [f] = personFile(v, { id: 'p04', name: 'Dee New', email: 'dee@analytics.example.com', org: 'o01', by: 'Owner A', at: '2026-12-01T10:00:00Z' });
+  assert.equal(f.path, 'people/p04/person.json');
+  const v2 = readVault({ ...files, [f.path]: f.text });
+  assert.ok(v2.people.some((p) => p.id === 'p04'));
+  assert.deepEqual(crmWarnings(readVault({ 'people/p02.json': files['people/p02.json'] })), []);
+});
