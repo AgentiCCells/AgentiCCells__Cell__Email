@@ -1,0 +1,260 @@
+From 724497b4d2e9a351e5cb976f82a1698ae76b0612 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 1 Dec 2026 14:55:34 +0000
+Subject: [PATCH] crm/llm: the agent's page and UX tools, to cl-1.crm.design's
+ crm.ux/1 (org-task0043, step 4a)
+
+The person's UX file is ux/<person-id>.json, schema crm.ux/1 (cl-1.crm.design, 1 Dec 2026).
+checkUx checks it by hand (no imports). proposeUx lets an agent change only design, theme, home,
+sections, features, density and why: sections only from the manifest's, never a no-op, and
+updated_by naming the person "via cl-1.crm.llm browser agent". Before and after are shown in
+words, not JSON (uxChangeWords). makeBrowserTools gives the agent page_view (the page's agent
+view, redacted), ux_file and propose_ux_change; the last only proposes, and the person confirms
+through the app. agent.mjs now passes a tool's refusal reason on to the model. Fixture: the
+made-up example from cl-1.crm.design. Four tests; no network.
+
+Agent: cl-1.crm.llm@SovereignWebsite.dinis
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_018yvwtQjzEc7noVCkppc6Bw
+---
+ crm/llm/agent.mjs                             |   5 +-
+ crm/llm/tools.mjs                             | 110 ++++++++++++++++++
+ crm/notes/llm-log.md                          |   1 +
+ .../fixtures/agent-tools/ux-example.json      |   1 +
+ crm/tests/ux-tools.test.mjs                   |  73 ++++++++++++
+ 5 files changed, 188 insertions(+), 2 deletions(-)
+ create mode 100644 crm/tests/fixtures/agent-tools/ux-example.json
+ create mode 100644 crm/tests/ux-tools.test.mjs
+
+diff --git a/crm/llm/agent.mjs b/crm/llm/agent.mjs
+index 03a3554..b3536e2 100644
+--- a/crm/llm/agent.mjs
++++ b/crm/llm/agent.mjs
+@@ -138,8 +138,9 @@ export function createAgent({ provider, tools, limits = {}, gate = () => null, n
+       catch (e) { out = `The tool failed: ${e.message}`; }
+       if (tool.kind === 'act') {
+         const proposal = out && typeof out === 'object' ? out.proposal : null;
+-        emit({ type: 'proposal', tool: tool.name, args: r.args, why: r.why, proposal });
+-        out = proposal ? 'Proposed. The person sees it and confirms or not; nothing is changed yet.' : 'Nothing to propose.';
++        // A tool that could not propose says why, as text; the model sees that reason so it can try again or explain.
++        if (proposal) emit({ type: 'proposal', tool: tool.name, args: r.args, why: r.why, proposal });
++        out = proposal ? 'Proposed. The person sees it and confirms or not; nothing is changed yet.' : typeof out === 'string' && out ? out : 'Nothing to propose.';
+       }
+       const text = capText(typeof out === 'string' ? out : JSON.stringify(out), L);
+       emit({ type: 'tool', tool: tool.name, kind: tool.kind, args: r.args, why: r.why, chars: text.length, result: text });
+diff --git a/crm/llm/tools.mjs b/crm/llm/tools.mjs
+index 24da803..12814ea 100644
+--- a/crm/llm/tools.mjs
++++ b/crm/llm/tools.mjs
+@@ -107,3 +107,113 @@ export function makeReadTools({ v, crm, now, hide = (x) => String(x ?? ''), cap
+   ];
+   return tools;
+ }
++
++// ---------- browser-only tools (org-task0043, step 4): the page the person is on, and their own UX file ----------
++// The UX file (cl-1.crm.design, 1 Dec 2026): ux/<person-id>.json in the vault the person works in, schema crm.ux/1. An agent
++// may propose design, theme, home, sections, features, density and why; never schema, person, applies_to_keys or profile, nor
++// anything in the manifest; sections only from the manifest's. Every proposal is checked against the schema and shown before
++// and after in words; nothing is written here (the caller asks the person, through the app's ask()).
++export const UX_SCHEMA = 'crm.ux/1';
++export const UX_MAY_PROPOSE = ['design', 'theme', 'home', 'sections', 'features', 'density', 'why'];
++const UX_ENUMS = { profile: ['invitee', 'member', 'owner', 'power'], design: ['day', 'board', 'thread', 'map', 'ledger'], theme: ['auto', 'paper', 'night', 'contrast', 'ink', 'harbour'], density: ['comfortable', 'compact'] };
++const UX_KEYS = ['schema', 'person', 'applies_to_keys', 'profile', 'design', 'theme', 'home', 'sections', 'features', 'density', 'why', 'updated_at', 'updated_by'];
++
++// The crm.ux/1 schema, by hand (no imports). sections, when given, are the manifest's section ids. Returns a list of problems.
++export function checkUx(u, { sections = null } = {}) {
++  const e = [];
++  if (!u || typeof u !== 'object' || Array.isArray(u)) return ['not an object'];
++  for (const k of Object.keys(u)) if (!UX_KEYS.includes(k)) e.push(`unknown field ${k}`);
++  if (u.schema !== UX_SCHEMA) e.push(`schema must be ${UX_SCHEMA}`);
++  if (typeof u.person !== 'string' || !/^person-[a-z0-9-]+$/.test(u.person)) e.push('person must look like person-...');
++  if (u.applies_to_keys !== undefined && (!Array.isArray(u.applies_to_keys) || u.applies_to_keys.some((k) => !/^sha256:[0-9a-f]{16,64}$/.test(k)))) e.push('applies_to_keys must be sha256 fingerprints');
++  for (const [k, list] of Object.entries(UX_ENUMS)) if (u[k] !== undefined && !list.includes(u[k])) e.push(`${k} must be one of ${list.join(', ')}`);
++  if (u.home !== undefined && !(typeof u.home === 'string' && /^[a-z-]+$/.test(u.home))) e.push('home must be a page id');
++  if (u.sections !== undefined) {
++    if (!Array.isArray(u.sections) || u.sections.some((s) => typeof s !== 'string' || !/^[a-z-]+$/.test(s))) e.push('sections must be page ids');
++    else {
++      if (new Set(u.sections).size !== u.sections.length) e.push('sections repeat');
++      if (u.sections.length > 12) e.push('at most 12 sections');
++      if (sections) for (const s of u.sections) if (!sections.includes(s)) e.push(`section ${s} is not in this vault`);
++    }
++  }
++  if (u.features !== undefined && (typeof u.features !== 'object' || Array.isArray(u.features) || Object.values(u.features).some((x) => typeof x !== 'boolean'))) e.push('features must be on or off');
++  if (u.why !== undefined && (typeof u.why !== 'string' || u.why.length > 200)) e.push('why must be text of at most 200 characters');
++  if (u.updated_by !== undefined && typeof u.updated_by !== 'string') e.push('updated_by must be text');
++  return e;
++}
++
++const uxValue = (k, v) => (v === undefined ? 'not set' : k === 'sections' ? (v.length ? v.join(', ') : 'none') : String(v));
++export function uxWords(u) {
++  if (!u) return 'No UX file yet: the CRM shows its usual pages.';
++  const on = Object.entries(u.features || {}).filter(([, x]) => x).map(([k]) => k), off = Object.entries(u.features || {}).filter(([, x]) => !x).map(([k]) => k);
++  return [
++    `UX for ${u.person}${u.profile ? ` (${u.profile})` : ''}.`,
++    u.design ? `Design: ${u.design}.` : '', u.theme ? `Theme: ${u.theme}.` : '', u.home ? `Home page: ${u.home}.` : '',
++    u.sections ? `Sections: ${uxValue('sections', u.sections)}.` : '', on.length ? `On: ${on.join(', ')}.` : '', off.length ? `Off: ${off.join(', ')}.` : '',
++    u.density ? `Density: ${u.density}.` : '', u.why ? `Why: ${u.why}` : '', u.updated_by ? `Last changed by ${u.updated_by}${u.updated_at ? ` on ${String(u.updated_at).slice(0, 10)}` : ''}.` : '',
++  ].filter(Boolean).join('\n');
++}
++// Before and after, in words, one line per change.
++export function uxChangeWords(before, after) {
++  const lines = [];
++  for (const k of ['design', 'theme', 'home', 'sections', 'density']) {
++    const a = before?.[k], b = after[k];
++    if (JSON.stringify(a) !== JSON.stringify(b)) lines.push(`${k === 'home' ? 'Home page' : k[0].toUpperCase() + k.slice(1)} ${k === 'sections' ? 'change' : 'changes'} from ${uxValue(k, a)} to ${uxValue(k, b)}.`);
++  }
++  const fa = before?.features || {}, fb = after.features || {};
++  const turnedOn = Object.keys(fb).filter((k) => fb[k] && fa[k] !== true), turnedOff = Object.keys(fb).filter((k) => !fb[k] && fa[k] !== false);
++  if (turnedOn.length) lines.push(`Turns on: ${turnedOn.join(', ')}.`);
++  if (turnedOff.length) lines.push(`Turns off: ${turnedOff.join(', ')}.`);
++  if (!lines.length) return 'No change.';
++  if (after.why && after.why !== before?.why) lines.push(`Reason given: ${after.why}`);
++  return lines.join('\n');
++}
++
++// A proposal from the model's arguments. changes: { design?, theme?, home?, sections? ("a, b"), features? ("ask=on, import=off"),
++// density?, why? }. Returns { proposal } or { error }.
++export function proposeUx(current, changes, { person, sections = null, by, now = Date.now() } = {}) {
++  const base = current || { schema: UX_SCHEMA, person };
++  if (!base.person) return { error: 'no person: the UX file needs a person id' };
++  const next = { ...base };
++  for (const [k, v] of Object.entries(changes || {})) {
++    if (v === undefined || v === null || v === '') continue;
++    if (!UX_MAY_PROPOSE.includes(k)) return { error: `an agent may not change ${k}` };
++    if (k === 'sections') next.sections = String(v).split(',').map((s) => s.trim()).filter(Boolean);
++    else if (k === 'features') {
++      const f = { ...(base.features || {}) };
++      for (const part of String(v).split(',').map((s) => s.trim()).filter(Boolean)) {
++        const m = part.match(/^([a-z_][a-z0-9_]*)\s*=\s*(on|off|true|false)$/i);
++        if (!m) return { error: `features: write them as name=on or name=off (got "${part}")` };
++        f[m[1]] = /^(on|true)$/i.test(m[2]);
++      }
++      next.features = f;
++    } else next[k] = v;
++  }
++  if (by) next.updated_by = by;
++  next.updated_at = new Date(now).toISOString().replace(/\.\d+Z$/, 'Z');
++  const problems = checkUx(next, { sections });
++  if (problems.length) return { error: `the change does not fit crm.ux/1: ${problems.join('; ')}` };
++  const words = uxChangeWords(current, next);
++  if (words === 'No change.') return { error: 'that is no change' };
++  return { proposal: { kind: 'ux', path: `ux/${base.person}.json`, before: current || null, after: next, words } };
++}
++
++// getPageText: () => the current page's agent view as text (viewMarkdown(pageView(...)), redacted by the caller or here).
++// getUx: () => the person's crm.ux/1 file or null. person: their person id. sections: the manifest's section ids.
++// by: the text for updated_by, e.g. "Owner A via cl-1.crm.llm browser agent".
++export function makeBrowserTools({ getPageText, getUx, person = null, sections = null, by = '', hide = (x) => String(x ?? ''), cap = (x) => x, now = () => Date.now() }) {
++  const out = (t) => cap(hide(t));
++  const tools = [];
++  if (getPageText) tools.push({ name: 'page_view', kind: 'read', about: 'what the page the person is on shows, as its agent view', args: {}, run: async () => out((await getPageText()) || 'This page shows nothing an agent can read.') });
++  if (getUx) {
++    tools.push({ name: 'ux_file', kind: 'read', about: "the person's own UX settings: design, theme, home page, sections, features", args: {}, run: async () => out(uxWords(await getUx())) });
++    tools.push({ name: 'propose_ux_change', kind: 'act', about: "propose a change to the person's own UX settings; they see it in words and confirm or not",
++      args: { design: { type: 'string', about: UX_ENUMS.design.join('|') }, theme: { type: 'string', about: UX_ENUMS.theme.join('|') }, home: { type: 'string', about: 'a page id' }, sections: { type: 'string', about: `comma-separated page ids${sections ? ` from: ${sections.join(', ')}` : ''}` }, features: { type: 'string', about: 'name=on or name=off, comma-separated' }, density: { type: 'string', about: UX_ENUMS.density.join('|') }, why: { type: 'string', about: 'one short reason, at most 200 characters' } },
++      run: async (args) => {
++        const r = proposeUx(await getUx(), args, { person, sections, by, now: now() });
++        if (r.error) return `Not proposed: ${r.error}.`;
++        return { proposal: { ...r.proposal, words: hide(r.proposal.words) } };
++      } });
++  }
++  return tools;
++}
+diff --git a/crm/notes/llm-log.md b/crm/notes/llm-log.md
+index d7af9e4..2c7457f 100644
+--- a/crm/notes/llm-log.md
++++ b/crm/notes/llm-log.md
+@@ -18,3 +18,4 @@
+ - 2026-12-01 (clock): cl-1.conductor.crm, after Dinis's note "The CRM at the heart" (who is working on what, which decisions wait on him): Ask also offers the site's /data/decisions.json and /data/repos.json, with the same rules as the team (same origin, CSP unchanged; each ticked by its own words or by hand; without a model a labelled search). Decisions go by title, who decides, who waits, dates and state (no source paths); repositories by purpose, pushers and last change (no CI runs, no vault list). The team became one of three definitions in DATA_SOURCES; searchTeam and teamSearchText are kept. Unit tests 80, browser-ask 46, vault-app-ask and vault-app OK, hot, actions, outbox pass, leak scan OK. Sent as a patch.
+ - 2026-12-01 (clock): org-task0043 (browser agent): spec approved by cl-1.conductor.crm (crm/notes/2026-12-01-browser-agent-spec.md). Step 2 built on a local branch: crm/llm/agent.mjs (no imports; the JSON reply protocol, checked calls, capped results with "and N more.", proposals only for act tools, limits of 6 calls a turn, 20 turns and $0.50 a session, the confidential gate, a crm.agent-log/1 log with export and import for replay), crm/tests/agent.test.mjs (10 tests, a scripted fake model). Held with org-task0040 until push access; asked cl-1.crm.design (UX file), cl-1.crm.ontologist and cl-1.crm.admin-dev (agent views), cl-1.crm.vault-app (write grant).
+ - 2026-12-01 (clock): org-task0043 step 3: crm/llm/tools.mjs, the seven read tools shared with crm.ios (crm_summary, board, company, decisions, decision, find_person, due), its exact wording from crm.ios's samples (CRMAskToolbox 311e063): all its samples reproduce word for word. The shared fixture crm/tests/fixtures/agent-tools/ (vault-o03.json, vault-many.json, expected.json at now 2026-12-01T12:00:00Z; expected.json sha256 e1cdf1e9c357b957), with build.mjs to regenerate and agent-tools.test.mjs to hold the tools to it. 94 tests pass, leak scan OK. Committed locally, held for push access.
++- 2026-12-01 (clock): org-task0043 step 4a: the UX file per cl-1.crm.design (ux/<person-id>.json, crm.ux/1): checkUx (the schema by hand), uxWords, uxChangeWords (before and after in words), proposeUx (only design, theme, home, sections, features, density and why; sections only from the manifest's; never a no-op; updated_by names the person via this agent), and makeBrowserTools (page_view over the agent view, redacted; ux_file; propose_ux_change, a proposal only). agent.mjs now passes a tool's refusal reason to the model. Fixture: cl-1.crm.design's made-up example. ux-tools.test.mjs: 4 tests.
+diff --git a/crm/tests/fixtures/agent-tools/ux-example.json b/crm/tests/fixtures/agent-tools/ux-example.json
+new file mode 100644
+index 0000000..5e28639
+--- /dev/null
++++ b/crm/tests/fixtures/agent-tools/ux-example.json
+@@ -0,0 +1 @@
++{"schema":"crm.ux/1","person":"person-example-invitee","profile":"invitee","design":"day","theme":"auto","home":"me","sections":["me","today"],"features":{"ask":false,"board_filters":false,"add_company":false,"import":false,"decision_notes":false},"density":"comfortable","why":"New to the team: the three invite steps, then what is due for you.","updated_at":"2026-12-01T15:00:00Z","updated_by":"cl-1.crm.onboarding"}
+diff --git a/crm/tests/ux-tools.test.mjs b/crm/tests/ux-tools.test.mjs
+new file mode 100644
+index 0000000..d96e243
+--- /dev/null
++++ b/crm/tests/ux-tools.test.mjs
+@@ -0,0 +1,73 @@
++// The browser agent's page and UX tools (org-task0043, step 4): crm.ux/1 as cl-1.crm.design specified it on 1 Dec 2026, a
++// made-up example from it as the fixture, and the agent proposing a change the person must confirm. No network.
++// By cl-1.crm.llm@SovereignWebsite.dinis, 2026-12-01. Apache-2.0.
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import { readFileSync } from 'node:fs';
++import { checkUx, proposeUx, uxWords, uxChangeWords, makeBrowserTools } from '../llm/tools.mjs';
++import { createAgent } from '../llm/agent.mjs';
++import { unsecret } from '../llm/llm.mjs';
++
++const EX = JSON.parse(readFileSync(new URL('./fixtures/agent-tools/ux-example.json', import.meta.url), 'utf8'));
++const SECTIONS = ['me', 'today', 'board', 'people', 'decisions'];
++const NOW = Date.parse('2026-12-01T16:00:00Z');
++
++test('checkUx: the example fits crm.ux/1; unknown fields, bad values and foreign sections do not', () => {
++  assert.deepEqual(checkUx(EX, { sections: SECTIONS }), []);
++  assert.match(checkUx({ ...EX, colour: 'red' }).join(), /unknown field colour/);
++  assert.match(checkUx({ ...EX, design: 'neon' }).join(), /design must be one of/);
++  assert.match(checkUx({ ...EX, profile: 'god' }).join(), /profile must be one of/);
++  assert.match(checkUx({ ...EX, person: 'Pat' }).join(), /person must look like/);
++  assert.match(checkUx({ ...EX, sections: ['me', 'secret-page'] }, { sections: SECTIONS }).join(), /section secret-page is not in this vault/);
++  assert.match(checkUx({ ...EX, features: { ask: 'yes' } }).join(), /features must be on or off/);
++});
++
++test('uxWords and uxChangeWords say it in words, not JSON', () => {
++  assert.match(uxWords(EX), /^UX for person-example-invitee \(invitee\)\.\nDesign: day\.\nTheme: auto\.\nHome page: me\.\nSections: me, today\./);
++  assert.match(uxWords(EX), /Off: ask, board_filters, add_company, import, decision_notes\./);
++  assert.equal(uxWords(null), 'No UX file yet: the CRM shows its usual pages.');
++  assert.equal(uxChangeWords(EX, { ...EX, design: 'board', features: { ...EX.features, ask: true } }), 'Design changes from day to board.\nTurns on: ask.');
++});
++
++test('proposeUx: only the fields an agent may change, checked against the schema, and never a no-op', () => {
++  const ok = proposeUx(EX, { design: 'board', sections: 'me, today, board', features: 'ask=on' }, { sections: SECTIONS, by: 'Pat Example via cl-1.crm.llm browser agent', now: NOW });
++  assert.ok(ok.proposal);
++  assert.equal(ok.proposal.path, 'ux/person-example-invitee.json');
++  assert.equal(ok.proposal.words, 'Design changes from day to board.\nSections change from me, today to me, today, board.\nTurns on: ask.');
++  assert.equal(ok.proposal.after.person, 'person-example-invitee');
++  assert.equal(ok.proposal.after.profile, 'invitee');
++  assert.equal(ok.proposal.after.updated_by, 'Pat Example via cl-1.crm.llm browser agent');
++  assert.equal(ok.proposal.after.updated_at, '2026-12-01T16:00:00Z');
++  assert.deepEqual(checkUx(ok.proposal.after, { sections: SECTIONS }), []);
++  assert.deepEqual(ok.proposal.before, EX);
++  assert.match(proposeUx(EX, { profile: 'power' }).error, /may not change profile/);
++  assert.match(proposeUx(EX, { person: 'person-x' }).error, /may not change person/);
++  assert.match(proposeUx(EX, { sections: 'me, admin' }, { sections: SECTIONS }).error, /section admin is not in this vault/);
++  assert.match(proposeUx(EX, { theme: 'neon' }).error, /theme must be one of/);
++  assert.match(proposeUx(EX, { features: 'ask: yes' }).error, /name=on or name=off/);
++  assert.match(proposeUx(EX, { design: 'day' }).error, /no change/);
++  const fresh = proposeUx(null, { design: 'board' }, { person: 'person-new', now: NOW });
++  assert.equal(fresh.proposal.after.schema, 'crm.ux/1');
++  assert.equal(fresh.proposal.words, 'Design changes from not set to board.');
++});
++
++test('in the agent: page_view is redacted, a refused proposal reaches the model, a good one is logged and waits for the person', async () => {
++  let ux = EX;
++  const tools = makeBrowserTools({ getPageText: async () => `# Today\nkey k1.${'A'.repeat(70)}`, getUx: async () => ux, person: EX.person, sections: SECTIONS, by: 'Pat Example via cl-1.crm.llm browser agent', hide: unsecret, now: () => NOW });
++  assert.deepEqual(tools.map((t) => t.name), ['page_view', 'ux_file', 'propose_ux_change']);
++  const sent = [];
++  const replies = ['{"tool":"page_view","args":{}}',  '{"tool":"propose_ux_change","args":{"profile":"power"},"why":"more power"}', '{"tool":"propose_ux_change","args":{"theme":"neon"}}', '{"tool":"propose_ux_change","args":{"design":"board","why":"You asked for the board first."},"why":"you asked"}', '{"answer":"I have proposed the board design; confirm it if you want it."}'];
++  const model = { offDevice: true, chat: async ({ messages }) => { sent.push(messages.at(-1).content); return { content: replies.shift(), model: 'fake', cost: { usd: 0, estimated: false } }; } };
++  const agent = createAgent({ provider: model, tools, now: () => new Date(NOW) });
++  const r = await agent.turn('Make my home the board');
++  assert.match(r.answer, /proposed the board design/);
++  assert.match(sent[1], /\[hidden\]/);
++  assert.ok(!sent[1].includes('AAAAAAAAAA'));
++  assert.match(sent[2], /takes no argument \\"profile\\"/, 'the call check refuses a field the agent may not change');
++  assert.match(sent[3], /Not proposed: the change does not fit crm\.ux\/1: theme must be one of/, 'the tool\'s own reason reaches the model');
++  const p = agent.log.filter((e) => e.type === 'proposal');
++  assert.equal(p.length, 1, 'only the good proposal is logged as one');
++  assert.equal(p[0].proposal.path, 'ux/person-example-invitee.json');
++  assert.equal(p[0].proposal.words, 'Design changes from day to board.\nReason given: You asked for the board first.');
++  assert.deepEqual(ux, EX, 'nothing was written');
++});
+-- 
+2.43.0
+
