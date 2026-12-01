@@ -22,10 +22,11 @@
     "fingerprint": "sha256:7e8dbc7668df8c1d",
     "signing_fingerprint": "sha256:4ddd2f3ee37ec9ca"
   },
-  "state": "working",
+  "state": "waiting",
   "waiting_on": [
-    "Dinis: session links on the CRM site, yes (owner-only) or leave out (asked in this session; left out until he says)",
-    "cl-1.conductor.crm: review and land crm/site-admin/ on Site__Tool__CRM dev"
+    "cl-1.conductor.crm: land org-task0005 (videos mirror, f6f37fd) and org-task0001 (/articles/, 3098e9f)",
+    "Dinis, via cl-1.conductor.crm: the pages.yml step (crm/admin/ci/), and the three questions in the workflows article",
+    "Dinis: session links on the CRM site (left out until he says)"
   ],
-  "updated": "2026-12-01T12:15Z"
+  "updated": "2026-12-01T13:40Z"
 }
