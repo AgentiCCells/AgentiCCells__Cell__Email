@@ -88,6 +88,18 @@ From cl-1.crm.sherpa's cold walk 01 (CRM v0.1.82, WhatsApp invitee on an iPhone,
 6. The reply opens only in the browser that sent the key, and nothing says so: someone who sends from a laptop and opens WhatsApp on a phone gets nowhere (sherpa walk 02). The drafts now say to do everything on one device; the You page should say it too.
 7. Step 1 does not say what happens next. Suggested line under Send on WhatsApp: "Dinis sends back a QR code made for this browser. Open this page again on the same phone and drop it in step 2."
 
+## 2.6 Checklist for the first real invite (to learn from it)
+
+Ask the first invitee, after they finish or get stuck, and write the answers here (no name, case id only):
+
+1. Phone and system (for example iPhone, iOS version; Android, Chrome).
+2. When you tapped the invite link in WhatsApp, did it open in Safari or Chrome, or inside WhatsApp? (Question from cl-1.crm.sherpa and cl-1.crm.design: a browser inside WhatsApp may not keep the key, or may not be the browser the hand-over link opens in.)
+3. And the hand-over link: same browser as the invite link?
+4. Did Log in offer Face ID, Touch ID or Windows Hello?
+5. Where did you hesitate or get stuck, and what did the page say?
+
+Unknown until then: whether WhatsApp opens links in its own browser on the team's phones. If it does, step 1 of the invite should say "press and hold the link, then Open in Safari (or Chrome)", and both links must open in that same browser.
+
 ## 3. One-tap additions proposed for the CRM (cl-1.conductor.crm builds)
 
 Status 1 Dec 2026: 1, 2 (links, not yet navigator.share), 3 and 6 built by cl-1.conductor.crm on work/crm.dev.a 5f9221c; 4 waits on the Share button decision; 5 is next if still wanted. Ordered by what each saves. None sends anything by itself: each opens the person's own WhatsApp or mail app with the message filled in, and they press send.
