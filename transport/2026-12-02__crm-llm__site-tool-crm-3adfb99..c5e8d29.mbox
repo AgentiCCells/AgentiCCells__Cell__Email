@@ -1,0 +1,358 @@
+From c5e8d298c063b17f13a37e7aa50acc25748e2fa5 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 2 Dec 2026 14:57:49 +0000
+Subject: [PATCH] crm/site: the Ask panel for the public pages, loaded on the
+ press (org-task0059, step 3)
+
+crm/site/ask-public.js is the one same-origin script that build-admin
+will add to a public page (cl-1.crm.admin-dev's yes, 2 Dec 2026:
+page({ ask: true }) writes it before </body>; /admin/how/ first, then
+/join/). Before the press it adds one Ask button, styled through the
+CSSOM, and fetches nothing. The first press loads ask-public.css (the
+panel's rules, scoped to .ask), the panel (/app/ask.js) and the page's
+own index.json (crm.view/1), and opens the panel. The model is the one
+on the device only; without it the panel searches the site's public
+data and says it is not a model. No agent here: its tools read a vault,
+and none is open on these pages.
+
+The keeper's four conditions (1 Dec, 15:16 UTC) and admin-dev's two
+asks are checked by crm/tests/browser-ask-public.cjs at 390 and 1440,
+each page with and without the line, served as the keeper deploys
+(dev's site/ with the admin pages built over it): the only extra
+request before the press is the script; layout and focus order
+unchanged until the button; no sideways scroll; axe finds nothing new,
+and nothing in the open panel; every request to this site. All 60
+checks pass on /admin/how/ and /join/.
+
+Not to land before 15:30 UTC on 2 Dec: step 1 landed at 15:29 UTC on
+1 Dec, and the keeper asked for a day of it on /app/ first. The
+build-admin line is admin-dev's change, sent once this has landed.
+
+Unit tests 278 pass (3 new). Drift check: no drift. Leak scan: OK.
+
+Agent: cl-1.crm.llm@SovereignWebsite.dinis
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_018yvwtQjzEc7noVCkppc6Bw
+---
+ .../2026-12-01-llm-agent-on-every-page.md     |   5 +
+ crm/notes/llm-log.md                          |   1 +
+ crm/site/ask-public.css                       |  29 ++++
+ crm/site/ask-public.js                        |  68 ++++++++++
+ crm/tests/BROWSER-TESTS.md                    |   1 +
+ crm/tests/ask-public.test.mjs                 |  25 ++++
+ crm/tests/browser-ask-public.cjs              | 126 ++++++++++++++++++
+ 7 files changed, 255 insertions(+)
+ create mode 100644 crm/site/ask-public.css
+ create mode 100644 crm/site/ask-public.js
+ create mode 100644 crm/tests/ask-public.test.mjs
+ create mode 100644 crm/tests/browser-ask-public.cjs
+
+diff --git a/crm/notes/2026-12-01-llm-agent-on-every-page.md b/crm/notes/2026-12-01-llm-agent-on-every-page.md
+index 56fe50c..3e0aadc 100644
+--- a/crm/notes/2026-12-01-llm-agent-on-every-page.md
++++ b/crm/notes/2026-12-01-llm-agent-on-every-page.md
+@@ -113,3 +113,8 @@ Each tool returns a proposal in words. The page does it only after Confirm, and
+ **Step 1 built:**
+ - Each tool step in the panel also holds, folded, the exact text that went back to the model ("What went to the model"). This applies in the vault app too.
+ - The test is crm/tests/browser-ask-agent.cjs.
++
++**Step 3, 2 Dec 2026:**
++- cl-1.crm.admin-dev agreed (about 15:14 UTC by its clock): build-admin's page() takes ask: true and writes the one line before </body>, once. Start with /admin/how/, then /join/, then the rest; /team/ has its own shell (people.mjs) and waits for cl-1.crm.design.
++- Built: crm/site/ask-public.js (the button, and the panel loaded on the first press) and crm/site/ask-public.css (the panel's rules, scoped to .ask). The model is the one on the device only; there is no agent on these pages, since its tools read a vault and none is open there.
++- The test is crm/tests/browser-ask-public.cjs (the keeper's conditions and admin-dev's two asks).
+diff --git a/crm/notes/llm-log.md b/crm/notes/llm-log.md
+index 31b2e96..83b2adc 100644
+--- a/crm/notes/llm-log.md
++++ b/crm/notes/llm-log.md
+@@ -30,3 +30,4 @@
+ - 2026-12-01 (clock): UX proposals say features in cl-1.crm.design's words ("Adds: Ask. Hides: Import."); a test shows one proposal can add and hide at once, with the full list in the file.
+ - 2026-12-01 (clock): propose_ux_change tells the agent the model's own designs, themes and densities (so they follow cl-1.crm.ontologist's patch AN, design's names at 20:39 UTC).
+ - 2026-12-01 (clock): open_page offers only the pages on the person's own menu (the site's menuNow: shown and under More), after walk 16 took the Hot list off a member's menu. browser-ask-agent.cjs now 38 checks.
++- 2026-12-02 (clock): org-task0059 step 3, the Ask panel on the public pages: crm/site/ask-public.js and ask-public.css, with cl-1.crm.admin-dev's yes (about 15:14 UTC by its clock: page({ ask: true }) in crm/admin/pages.mjs writes the line; /admin/how/ first, then /join/; /team/ left out). Before the press it adds one button and fetches nothing; the press loads the panel, its stylesheet and the page's index.json. No agent on these pages (no vault). browser-ask-public.cjs: all checks pass on /admin/how/ and /join/ at 390 and 1440. The test serves dev's site/ with the admin pages built over it, as the keeper deploys (served alone, /join/ lacked policy.css's wrap rule and scrolled sideways: admin-dev's catch).
+diff --git a/crm/site/ask-public.css b/crm/site/ask-public.css
+new file mode 100644
+index 0000000..a659c7a
+--- /dev/null
++++ b/crm/site/ask-public.css
+@@ -0,0 +1,29 @@
++/* The Ask panel on the site's public pages (crm/site/ask-public.js), loaded on the first press only. The panel's rules
++   from /app/style.css, scoped to .ask so the page's own styles are untouched, with the app's colours as fallbacks.
++   By cl-1.crm.llm@SovereignWebsite.dinis, 2 Dec 2026. Apache-2.0. */
++.ask { --a-bg: var(--bg, #fbfaf7); --a-fg: var(--fg, #1d1d1b); --a-muted: var(--muted, #6b6a66); --a-line: var(--line, #e3e0d8); --a-accent: var(--accent, #2f5d50); --a-warn: var(--warn, #a3401f); --a-chip: var(--chip, #efece4); }
++@media (prefers-color-scheme: dark) { .ask { --a-bg: var(--bg, #161615); --a-fg: var(--fg, #ecebe6); --a-muted: var(--muted, #9b9a94); --a-line: var(--line, #2e2d2a); --a-accent: var(--accent, #7fb8a6); --a-warn: var(--warn, #e48a68); --a-chip: var(--chip, #24231f); } }
++.ask { position: fixed; top: 0; right: 0; bottom: 0; width: min(420px, 100vw); overflow-y: auto; background: var(--a-bg); color: var(--a-fg); border-left: 1px solid var(--a-line); padding: 12px 16px 24px; box-sizing: border-box; z-index: 20; box-shadow: -4px 0 16px rgba(0,0,0,.08); font: 15px/1.45 system-ui, sans-serif; text-align: left; }
++.ask a { color: var(--a-accent); }
++.ask .small { font-size: 13px; }
++.ask .muted { color: var(--a-muted); }
++.ask .warn { color: var(--a-warn); }
++.ask .ok { color: var(--a-accent); }
++.ask button { font: inherit; min-height: 36px; padding: 4px 12px; border-radius: 6px; border: 1px solid var(--a-accent); background: var(--a-accent); color: var(--a-bg); cursor: pointer; }
++.ask button.quiet { background: transparent; color: var(--a-accent); }
++.ask-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
++.ask-head h2 { margin: 4px 0; font-size: 18px; }
++.ask-who { background: var(--a-chip); padding: 6px 8px; border-radius: 6px; }
++.ask-context { background: var(--a-chip); padding: 8px; border-radius: 6px; font-size: 12px; max-height: 240px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
++.ask-form textarea { font: inherit; width: 100%; box-sizing: border-box; padding: 8px; border: 1px solid var(--a-line); border-radius: 6px; background: var(--a-bg); color: var(--a-fg); }
++.ask-buttons { display: flex; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
++.ask-answers { list-style: none; padding: 0; }
++.ask-answers li { border-top: 1px solid var(--a-line); padding: 8px 0; }
++.ask-q { font-weight: 600; margin: 0 0 4px; }
++.ask-text { white-space: pre-wrap; margin: 0 0 4px; overflow-wrap: anywhere; }
++.ask-label { margin: 0 0 4px; }
++.ask-voice select { font: inherit; max-width: 100%; }
++.ask [hidden] { display: none !important; }
++.ask-team, .ask-agent { display: block; margin: 6px 0; }
++.ask-sent pre { max-height: 220px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
++.ask details summary { cursor: pointer; }
+diff --git a/crm/site/ask-public.js b/crm/site/ask-public.js
+new file mode 100644
+index 0000000..1759328
+--- /dev/null
++++ b/crm/site/ask-public.js
+@@ -0,0 +1,68 @@
++// The Ask panel on the site's public pages (org-task0059, step 3): one same-origin script that build-admin adds to a page
++// (cl-1.crm.admin-dev, 2 Dec 2026: page({ ask: true }) writes <script type="module" src="/app/ask-public.js"></script>).
++// The keeper's conditions (cl-1.conductor.crm, 1 Dec 2026, 15:16 UTC), and how this file keeps them:
++//   - It loads nothing and sends nothing until the person opens the panel: before the press it only adds one button,
++//     styled through the CSSOM (no stylesheet, no fetch). The panel's code, its stylesheet, the page's agent view
++//     (./index.json) and the site's public data are fetched on the first press, and never before.
++//   - The page works fully without it: the button is fixed in the corner and appended last, so the layout does not move
++//     and the focus order is the page's own until the button is reached.
++//   - No third-party host: everything comes from this site, so the CSP (script-src 'self'; style-src 'self') is unchanged.
++// The model is the one built into the browser, on this device, only; without it the panel searches the site's public data
++// and says it is not a model, as /app/ does. There is no open vault on these pages, so there is no agent here (its tools
++// read a vault): the page's own text is what the model sees.
++// By cl-1.crm.llm@SovereignWebsite.dinis, 2 Dec 2026. Apache-2.0.
++
++const HERE = new URL('.', import.meta.url); // /app/
++const MAX_TEXT = 12000; // characters of the page's text, the same order as the panel's context cap
++
++// The page as the model sees it: its agent view (crm.view/1, index.json beside the page) when the build wrote one,
++// otherwise the text of <main>. Only what the page shows.
++export function viewFromJson(j, path) {
++  if (!j || j.schema !== 'crm.view/1') return null;
++  const text = typeof j.data?.text === 'string' ? j.data.text : JSON.stringify(j.data ?? {});
++  return { title: j.title || path, vault: 'none: a public page of this site', confidential: false, records: [{ kind: 'page', data: text.slice(0, MAX_TEXT) }] };
++}
++export function viewFromDom(doc, path) {
++  const main = doc.querySelector('main') || doc.body;
++  const text = (main?.innerText || main?.textContent || '').replace(/\n{3,}/g, '\n\n').trim();
++  return { title: doc.title || path, vault: 'none: a public page of this site', confidential: false, records: text ? [{ kind: 'page', data: text.slice(0, MAX_TEXT) }] : [] };
++}
++
++export function install(doc = globalThis.document) {
++  if (!doc?.body || doc.getElementById('ask-toggle') || doc.getElementById('ask')) return null; // once per page
++  const btn = doc.createElement('button');
++  btn.type = 'button'; btn.id = 'ask-toggle'; btn.className = 'ask-btn ask-public-btn';
++  btn.setAttribute('aria-controls', 'ask'); btn.setAttribute('aria-expanded', 'false');
++  btn.textContent = 'Ask';
++  btn.title = 'Ask a model about this page (the model in your browser, on this device)';
++  // CSSOM only: no stylesheet is fetched before the press, and the CSP's style-src 'self' allows it.
++  Object.assign(btn.style, { position: 'fixed', right: '16px', bottom: '16px', zIndex: '19', font: 'inherit', fontSize: '15px', padding: '8px 16px', minHeight: '44px', borderRadius: '999px', border: '1px solid currentColor', background: 'Canvas', color: 'CanvasText', cursor: 'pointer' });
++  const aside = doc.createElement('aside');
++  aside.id = 'ask'; aside.className = 'ask'; aside.hidden = true;
++  aside.setAttribute('aria-label', 'Ask a model about this page');
++  doc.body.append(btn, aside);
++  let loading = null;
++  // The first press loads the panel; mountAsk then owns the button (its own click handler opens and closes it).
++  async function first() {
++    btn.removeEventListener('click', first);
++    btn.disabled = true; btn.textContent = 'Loading...';
++    loading ??= (async () => {
++      const css = doc.createElement('link'); css.rel = 'stylesheet'; css.href = new URL('ask-public.css', HERE).href;
++      doc.head.append(css);
++      const path = location.pathname;
++      let view = null;
++      try { const r = await fetch(new URL('index.json', location.href), { credentials: 'omit', cache: 'no-cache' }); if (r.ok) view = viewFromJson(await r.json(), path); } catch {}
++      const { mountAsk } = await import(new URL('ask.js', HERE).href);
++      return mountAsk({ getView: () => view || viewFromDom(doc, path) });
++    })();
++    let ask = null;
++    try { ask = await loading; } catch {}
++    btn.disabled = false; btn.textContent = 'Ask';
++    if (ask) ask.open();
++    else { btn.textContent = 'Ask (could not load)'; btn.addEventListener('click', first); loading = null; }
++  }
++  btn.addEventListener('click', first);
++  return btn;
++}
++
++if (globalThis.document && !globalThis.__ASK_PUBLIC_NO_AUTO__) install();
+diff --git a/crm/tests/BROWSER-TESTS.md b/crm/tests/BROWSER-TESTS.md
+index a33947b..342a4fc 100644
+--- a/crm/tests/BROWSER-TESTS.md
++++ b/crm/tests/BROWSER-TESTS.md
+@@ -28,6 +28,7 @@ Each of these passed with only the built site, on 1 Dec 2026 (Site__Tool__CRM 99
+ | board, observe, passkey, personal, personal-rotate, personal-step3, personal-step4 | `node crm/tests/browser-<name>.cjs` |
+ | keys | `node crm/tests/browser-keys.cjs <folder for shots>` |
+ | ask-agent | `node crm/tests/browser-ask-agent.cjs [folder for shots]` (the browser agent on /app/, with a scripted stand-in for the on-device model; added by cl-1.crm.llm) |
++| ask-public | `NODE_PATH=<folder with @axe-core/playwright@4.10.1>/node_modules:<playwright's node_modules> node crm/tests/browser-ask-public.cjs` (the Ask panel on the public pages, org-task0059 step 3, at 390 and 1440: builds the admin pages itself with build-admin --offline and serves them with the app under /app/ on 8768; each page with and without the script line: nothing fetched before the press but the script, layout and focus order unchanged, no sideways scroll added, axe nothing new, and the open panel axe-clean; added by cl-1.crm.llm) |
+ | board-items | `node crm/tests/browser-board-items.cjs` (the pages read board items the same before and after the move to board/: the demo with made-up org-task and org-dec items, then the dry run's --out; added by cl-1.crm.admin-dev) |
+ | ux | `node crm/tests/browser-ux.cjs [folder for shots]` (org-task0044 slice 1, a person's CRM UX read only: the owner's menu with and without a made-up ux file, More open with aria-current on its page, the file's design unless this browser chose one, an unknown theme ignored, a hostile why shown as text, the agent view's menu, no menu for an invitee; added by cl-1.crm.admin-dev) |
+ | share-maker | `node crm/tests/browser-share-maker.cjs` (org-task0088: sharing a vault made here, as #/create calls it, always with the open vault: a people-only vault refuses an agent's key and a missing answer, seals a person and lists them in crm/holders.json, and refuses with no open vault; added by cl-1.crm.admin-dev) |
+diff --git a/crm/tests/ask-public.test.mjs b/crm/tests/ask-public.test.mjs
+new file mode 100644
+index 0000000..b1985ea
+--- /dev/null
++++ b/crm/tests/ask-public.test.mjs
+@@ -0,0 +1,25 @@
++// The Ask panel on the public pages (crm/site/ask-public.js, org-task0059 step 3): what the model is given from a page.
++// Made-up text only. By cl-1.crm.llm@SovereignWebsite.dinis, 2 Dec 2026. Apache-2.0.
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import { viewFromJson, viewFromDom } from '../site/ask-public.js';
++import { buildContext } from '../llm/llm.mjs';
++
++test('a page\'s agent view (crm.view/1) becomes one page record, with no vault and not confidential', () => {
++  const v = viewFromJson({ schema: 'crm.view/1', page: 'admin/how', title: 'How a change reaches the live site', data: { text: '**Next:** run the checks.' } }, '/admin/how/');
++  assert.deepEqual(v, { title: 'How a change reaches the live site', vault: 'none: a public page of this site', confidential: false, records: [{ kind: 'page', data: '**Next:** run the checks.' }] });
++  assert.match(buildContext(v).text, /^Page: How a change reaches the live site\nVault: none: a public page of this site\n\n\[page\]\n\*\*Next:\*\* run the checks\.\n$/);
++});
++
++test('anything that is not crm.view/1 is not used; long text is cut', () => {
++  assert.equal(viewFromJson({ schema: 'crm.admin.team/1' }, '/x/'), null);
++  assert.equal(viewFromJson(null, '/x/'), null);
++  assert.equal(viewFromJson({ schema: 'crm.view/1', data: { text: 'x'.repeat(20000) } }, '/x/').records[0].data.length, 12000);
++  assert.equal(viewFromJson({ schema: 'crm.view/1', data: { rows: [1] } }, '/x/').title, '/x/');
++});
++
++test('without an agent view, the text of <main> is used', () => {
++  const doc = { title: 'Join', querySelector: (s) => (s === 'main' ? { textContent: 'Step 1\n\n\n\nStep 2' } : null), body: null };
++  assert.deepEqual(viewFromDom(doc, '/join/'), { title: 'Join', vault: 'none: a public page of this site', confidential: false, records: [{ kind: 'page', data: 'Step 1\n\nStep 2' }] });
++  assert.deepEqual(viewFromDom({ title: '', querySelector: () => null, body: { textContent: '' } }, '/e/').records, []);
++});
+diff --git a/crm/tests/browser-ask-public.cjs b/crm/tests/browser-ask-public.cjs
+new file mode 100644
+index 0000000..119aab4
+--- /dev/null
++++ b/crm/tests/browser-ask-public.cjs
+@@ -0,0 +1,126 @@
++// Browser check of the Ask panel on the public pages (org-task0059, step 3; crm/site/ask-public.js), against the keeper's
++// four conditions and cl-1.crm.admin-dev's two asks (2 Dec 2026). Copies dev's site/, builds the admin pages over it
++// (build-admin --offline), puts the built app under /app/, and serves it all on port 8768. Each page is loaded twice, without and with the one line
++// build-admin will write (<script type="module" src="/app/ask-public.js"></script> before </body>), at 390 and 1440:
++//   - before the press, the only extra request is the script itself; the layout does not move; no sideways scroll added
++//     (a page that already scrolls sideways is noted, not blamed on the panel);
++//     the focus order is the page's own until the button; axe finds nothing new;
++//   - on the press: the panel opens, its stylesheet, its code and the page's index.json come from this site only;
++//     with no model in the browser it says it is not a model; axe finds nothing in the open panel;
++//   - with a scripted stand-in for Chrome's built-in model, a question sends the page's own text, and the answer is
++//     labelled as the on-device model's.
++//   node crm/scripts/build-site.mjs && NODE_PATH=<folder with @axe-core/playwright@4.10.1>/node_modules:<playwright's node_modules> node crm/tests/browser-ask-public.cjs
++// By cl-1.crm.llm@SovereignWebsite.dinis, 2 Dec 2026. Apache-2.0.
++const { chromium } = require('playwright');
++let AxeBuilder; try { ({ AxeBuilder } = require('@axe-core/playwright')); } catch { console.log('NOT RUN: @axe-core/playwright@4.10.1 is not on NODE_PATH'); process.exit(2); }
++const fs = require('fs'), os = require('os'), path = require('path');
++const { execFileSync, spawn } = require('child_process');
++
++const BUILD = 'crm/_build/site';
++const PORT = 8768, ORIGIN = `http://localhost:${PORT}`;
++const PAGES = ['/admin/how/', '/join/'];
++const LINE = '<script type="module" src="/app/ask-public.js"></script>';
++if (!fs.existsSync(path.join(BUILD, 'ask-public.js'))) { console.log(`NOT RUN: no built site with ask-public.js at ${BUILD} (run node crm/scripts/build-site.mjs first)`); process.exit(2); }
++
++// As the keeper deploys: dev's site/ (its stylesheets, /policy/policy.css among them), the admin pages built over it,
++// and the built app under /app/.
++const root = fs.mkdtempSync(path.join(os.tmpdir(), 'crm-ask-public-')), out = fs.mkdtempSync(path.join(os.tmpdir(), 'crm-ask-admin-'));
++fs.cpSync('site', root, { recursive: true });
++execFileSync('node', ['crm/scripts/build-admin.mjs', '--offline', '--out', out], { stdio: 'ignore' });
++fs.cpSync(out, root, { recursive: true }); fs.rmSync(out, { recursive: true, force: true });
++fs.rmSync(path.join(root, 'app'), { recursive: true, force: true });
++fs.cpSync(BUILD, path.join(root, 'app'), { recursive: true });
++const server = spawn('python3', ['-m', 'http.server', String(PORT)], { cwd: root, stdio: 'ignore' });
++
++let bad = 0;
++const check = (tag, what, ok, more = '') => { console.log(tag, what, ok ? 'ok' : `FAIL ${more}`); if (!ok) bad++; };
++const STAND_IN = () => {
++  window.__prompts = [];
++  window.LanguageModel = {
++    availability: async () => 'available',
++    create: async (o) => ({
++      async prompt(q) { window.__prompts.push({ init: o?.initialPrompts, q }); return 'This page explains how a change reaches the live site.'; },
++      async *promptStreaming(q) { yield await this.prompt(q); },
++      destroy() {},
++    }),
++  };
++};
++const axeIds = async (page, include) => { const a = new AxeBuilder({ page }); if (include) a.include(include); return (await a.analyze()).violations.map((v) => `${v.id} (${v.nodes.length})`); };
++
++async function load(ctx, url, withScript, init) {
++  const p = await ctx.newPage();
++  const reqs = [], errs = [];
++  p.on('request', (r) => reqs.push(r.url()));
++  p.on('pageerror', (e) => errs.push(e.message));
++  if (init) await p.addInitScript(init);
++  if (withScript) await p.route(ORIGIN + url, async (route) => { const r = await route.fetch(); const html = (await r.text()).replace('</body>', `${LINE}\n</body>`); await route.fulfill({ response: r, body: html, headers: { ...r.headers(), 'content-type': 'text/html; charset=utf-8' } }); });
++  await p.goto(ORIGIN + url, { waitUntil: 'networkidle' });
++  return { p, reqs, errs };
++}
++async function focusSeq(p, n) {
++  const seq = [];
++  await p.keyboard.press('Tab');
++  for (let i = 0; i < n; i++) {
++    seq.push(await p.evaluate(() => { const a = document.activeElement; return a ? `${a.tagName}#${a.id}|${(a.getAttribute('href') || '')}|${(a.textContent || '').trim().slice(0, 30)}` : ''; }));
++    await p.keyboard.press('Tab');
++  }
++  return seq;
++}
++const box = (p) => p.evaluate(() => { const m = document.querySelector('main') || document.body; const r = m.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.height), document.documentElement.scrollHeight]; });
++
++(async () => {
++  for (let i = 0; i < 40; i++) { try { if ((await fetch(ORIGIN + PAGES[0])).ok) break; } catch {} await new Promise((r) => setTimeout(r, 250)); }
++  const b = await chromium.launch();
++  try {
++    for (const url of PAGES) for (const w of [390, 1440]) {
++      const tag = `${w} ${url}`;
++      const ctx = await b.newContext({ viewport: { width: w, height: 900 } });
++      // Without the line: the page as it is today.
++      const A = await load(ctx, url, false);
++      const axeA = await axeIds(A.p), boxA = await box(A.p);
++      const swA = await A.p.evaluate(() => document.documentElement.scrollWidth);
++      if (swA > w) console.log(tag, `note: the page scrolls sideways without the button too (${swA}px wide at ${w}): the page's own, not the panel's`);
++      const nFocus = await A.p.evaluate(() => document.querySelectorAll('a[href], button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"])').length);
++      const seqA = await focusSeq(A.p, nFocus);
++      // With the line, before any press.
++      const B = await load(ctx, url, true);
++      await B.p.waitForSelector('#ask-toggle');
++      const extra = B.reqs.filter((u) => !A.reqs.includes(u));
++      check(tag, 'before the press, the only extra request is the script itself', extra.length === 1 && extra[0] === ORIGIN + '/app/ask-public.js', JSON.stringify(extra));
++      check(tag, 'every request is to this site', B.reqs.every((u) => u.startsWith(ORIGIN) || u.startsWith('data:')), JSON.stringify(B.reqs.filter((u) => !u.startsWith(ORIGIN))));
++      check(tag, 'the layout does not move', JSON.stringify(await box(B.p)) === JSON.stringify(boxA), `${JSON.stringify(boxA)} vs ${JSON.stringify(await box(B.p))}`);
++      check(tag, 'no sideways scroll added (none at all where the page has none)', await B.p.evaluate((sw) => document.documentElement.scrollWidth <= Math.max(innerWidth, sw), swA));
++      const seqB = await focusSeq(B.p, nFocus + 1);
++      check(tag, 'the focus order is the page\'s own until the button, which comes last', JSON.stringify(seqB.slice(0, nFocus)) === JSON.stringify(seqA) && /^BUTTON#ask-toggle/.test(seqB[nFocus]), `${seqB[nFocus]}`);
++      const axeB = await axeIds(B.p);
++      check(tag, 'axe finds nothing new with the button', axeB.every((v) => axeA.includes(v)), `${JSON.stringify(axeA)} -> ${JSON.stringify(axeB)}`);
++      if (axeA.length) console.log(tag, 'note: axe on the page without the button:', JSON.stringify(axeA));
++      // The press, with no model in this browser.
++      const before = B.reqs.length;
++      await B.p.click('#ask-toggle');
++      await B.p.waitForSelector('#ask:not([hidden]) #ask-status');
++      await B.p.waitForFunction(() => /model/i.test(document.querySelector('#ask-status')?.textContent || ''));
++      const after = B.reqs.slice(before);
++      check(tag, 'the press loads the panel\'s stylesheet, code and the page\'s index.json, from this site only', after.includes(ORIGIN + '/app/ask-public.css') && after.includes(ORIGIN + '/app/ask.js') && after.includes(ORIGIN + url + 'index.json') && after.every((u) => u.startsWith(ORIGIN)), JSON.stringify(after.filter((u) => !u.startsWith(ORIGIN))));
++      check(tag, 'with no model, the panel says so', /no model|not a model|built into/i.test(await B.p.textContent('#ask')));
++      check(tag, 'no sideways scroll added with the panel open', await B.p.evaluate((sw) => document.documentElement.scrollWidth <= Math.max(innerWidth, sw), swA));
++      check(tag, 'the open panel fits the screen', await B.p.evaluate(() => { const r = document.getElementById('ask').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth + 0.5; }));
++      const axeOpen = await axeIds(B.p, '#ask');
++      check(tag, 'axe finds nothing in the open panel', axeOpen.length === 0, JSON.stringify(axeOpen));
++      check(tag, 'no page errors', !A.errs.length && !B.errs.length, JSON.stringify([...A.errs, ...B.errs]));
++      // With a stand-in for Chrome's built-in model: a question sends the page's own text.
++      const C = await load(ctx, url, true, STAND_IN);
++      await C.p.click('#ask-toggle');
++      await C.p.waitForFunction(() => /Ready/.test(document.querySelector('#ask-status')?.textContent || ''));
++      await C.p.fill('#ask-q', 'What is this page about?'); await C.p.click('#ask-go');
++      await C.p.waitForSelector('.ask-answers li .ask-label');
++      const sent = JSON.stringify(await C.p.evaluate(() => window.__prompts));
++      const title = await C.p.evaluate(async (u) => (await (await fetch(u + 'index.json')).json()).title, url);
++      check(tag, 'the question sends the page\'s own text (its index.json)', sent.includes(`Page: ${title}`) && sent.includes('[page]'));
++      check(tag, 'the answer is labelled as the on-device model\'s', /this device/.test(await C.p.textContent('.ask-answers li .ask-label')));
++      check(tag, 'every request is to this site', C.reqs.every((u) => u.startsWith(ORIGIN) || u.startsWith('data:')));
++      await ctx.close();
++    }
++  } finally { await b.close(); server.kill(); fs.rmSync(root, { recursive: true, force: true }); }
++  console.log(bad ? `${bad} FAILED` : 'all ok'); process.exit(bad ? 1 : 0);
++})().catch((e) => { console.log('FAILED', e.message); server.kill(); process.exit(1); });
+-- 
+2.43.0
+
