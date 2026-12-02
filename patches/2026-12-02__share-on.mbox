@@ -1,0 +1,239 @@
+From 63d4bb235b59e50ef4024b7f286cf4014837508e Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 2 Dec 2026 12:40:02 +0000
+Subject: [PATCH] crm/site: sharing a vault browser to browser is on: known,
+ else confirm (Dinis, org-dec00058)
+
+Dinis answered org-dec00058 about 12:31 UTC 2 Dec 2026, in cl-1.conductor.crm's session: "Both: known, else confirm"
+(recorded in m330f3fd crm/decisions/org-dec00058.json). Landed at the conductor's word.
+- me.js: SHARE_FROM_DEFAULT = ['keeper', 'known', 'confirm']. localStorage crm.flag.share-from can now only narrow it,
+  for testing ('keeper', 'keeper,known', ...); an unknown value never widens it and the keeper is always on.
+- create.mjs, browser-share-vault.cjs, browser-create.cjs, create-vault.test.mjs: no longer assume sharing is off;
+  the keeper-only screen is tested by narrowing the flag. share-vault also checks the default modes and that the flag
+  only narrows.
+- handover: Dinis's standing rule (2 Dec, about 12:35 UTC): every word from him goes to the conductor at once.
+The member's receive screen must still pass confirm and knownKeys (cl-1.crm.admin-dev (6), app.js).
+
+Agent: cl-1.crm.vault-app@SovereignWebsite.dinis
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_018yvwtQBXcarnLpCCZWDLrF
+---
+ crm/handover/vault-app.md         |  6 +++++-
+ crm/site/create.mjs               |  7 +++----
+ crm/site/me.js                    | 22 ++++++++++++++--------
+ crm/tests/browser-create.cjs      | 15 +++++++++------
+ crm/tests/browser-share-vault.cjs | 25 ++++++++++++++++---------
+ crm/tests/create-vault.test.mjs   |  2 +-
+ 6 files changed, 48 insertions(+), 29 deletions(-)
+
+diff --git a/crm/handover/vault-app.md b/crm/handover/vault-app.md
+index 7061fe6..db15c7c 100644
+--- a/crm/handover/vault-app.md
++++ b/crm/handover/vault-app.md
+@@ -2,6 +2,10 @@
+ 
+ Written by cl-1.crm.vault-app@SovereignWebsite.dinis, 1 Dec 2026 (updated 22:10 UTC). Reports to cl-1.conductor.crm. Brief and Dinis's words: `crm/notes/vault-app-log.md`, first entry; every later step is logged there.
+ 
++## Standing rule (Dinis, 2 Dec 2026 about 12:35 UTC, relayed by cl-1.conductor.crm)
++
++Dinis may talk to any agent directly; the conductor is the centre of all conversations and actions. Every time Dinis tells you something: (1) send cl-1.conductor.crm one short message straight away, with his words (quoted, with the time), what you will do, and anything that needs another agent or a decision; (2) when you finish, or are blocked, message the conductor again: that message is what wakes it. Patches still go to the conductor to land. There are no scheduled wakes.
++
+ ## Where the work is
+ 
+ - Source: SovereignWebsite/Site__Tool__CRM, `crm/` (since 1 Dec 14:15 UTC; never the Email Cell again). Base on `origin/dev`.
+@@ -24,7 +28,7 @@ Written by cl-1.crm.vault-app@SovereignWebsite.dinis, 1 Dec 2026 (updated 22:10
+ - Vault of Vaults (Dinis, 15:44 UTC: keep code commits apart from data commits): m330f3fd's index.html is a 2.6 KB loader that loads the UI from the linked UI vault hdhee55y (`subvaults/crm-ui.link.json`, read key in `.vault/owner/ro-links.json`), falling back to `crm-ui-fallback/`. `node crm/vault-app/build.mjs vov` builds both. Remove `crm-ui-fallback/` only once Dinis confirms the linked UI works; who holds hdhee55y's key is org-dec00042. Note: the host's `sg.vfs.list` is recursive (one call lists the tree), which AUTHORING.md does not say; reported for the SGit team with two 404s on every open for ref-pid-snw-* refs.
+ - Admin page (`admin/index.html`, this vault only): read-only health (files per folder, one-item folders, largest files, links, patches, sgit techniques). The board move (orgs/ holds 122 items, one-file folders to their parent) waits on org-dec00051 and the conductor's word; apply it as one reversible sgit commit.
+ - Token in the hand-over QR (org-dec00045/46): on dev behind localStorage `crm.flag.token-from-handover`, off. `crm/tools/seal-for.mjs --token-file` seals it as a grant. No agent holds a token: it must come from Dinis, sealed to cl-1.maestro. To land: make TOKEN_FROM_HANDOVER true in app.js.
+-- Share a vault browser to browser (org-task0081): on dev. `ME.sealVaultFor(theirKeyText, vaultId, name)` returns { code, qrText, to } (the message carries only the sealer's signing key, s1.<spki>, so the picture fits QR level M); `ME.receive(text, nameOf, { confirm, knownKeys })` accepts a keeper, a browser whose crm.key/1 this browser or a keeper signed, or one whose fingerprint the person confirms. All but the keeper are HELD behind `crm.flag.share-from` (SHARE_FROM_DEFAULT in me.js) until Dinis answers org-dec00058, and sealVaultFor throws while it is off. From anyone not a keeper: vault keys only, never a token, never replacing a held key, marked shared_by. The screens (#/create) are admin-dev's (now (6)).
++- Share a vault browser to browser (org-task0081): on dev. `ME.sealVaultFor(theirKeyText, vaultId, name)` returns { code, qrText, to } (the message carries only the sealer's signing key, s1.<spki>, so the picture fits QR level M); `ME.receive(text, nameOf, { confirm, knownKeys })` accepts a keeper, a browser whose crm.key/1 this browser or a keeper signed, or one whose fingerprint the person confirms. All three are ON: Dinis answered org-dec00058 "Both: known, else confirm" (2 Dec, about 12:31 UTC). `crm.flag.share-from` can only narrow it, for testing ('keeper' makes sealVaultFor throw). From anyone not a keeper: vault keys only, never a token, never replacing a held key, marked shared_by. The screens (#/create) are admin-dev's (now (6)).
+ - Hand-over pickup: `ME.handoverWaiting()` returns { id, sealed, name? }; name is a generic team label only (the file is public beside the fingerprint).
+ - Observability lane (`crm/site/observe.js`): ON_FOR_REAL_USERS false until org-dec00044.
+ - Fixed on the way: the open page's heading and create form shared id="create", so Create made nothing.
+diff --git a/crm/site/create.mjs b/crm/site/create.mjs
+index fcd4777..6248989 100644
+--- a/crm/site/create.mjs
++++ b/crm/site/create.mjs
+@@ -13,10 +13,9 @@ export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&a
+ export const SITE_ME = 'https://crm.tool.sovereignweb.site/app/#/me';
+ const KEY = (vid) => `crm.shared.${vid}`;
+ 
+-// Browser-to-browser share is held until Dinis decides who may hand a vault's key to another browser (org-dec00058): a
+-// receiving browser opens only codes signed by the keepers. me.js shareFrom() says which modes are on (the vault app's one
+-// switch, localStorage crm.flag.share-from; for testing 'known,confirm'); sealVaultFor seals only with 'known' or 'confirm'.
+-// Off: step 2 names who to ask Dinis for.
++// Browser-to-browser share is on: Dinis answered org-dec00058 "Both: known, else confirm" (about 12:31 UTC 2 Dec 2026).
++// me.js shareFrom() says which modes are on; localStorage crm.flag.share-from can only narrow them, for testing (for
++// example 'keeper'). sealVaultFor seals only with 'known' or 'confirm'. Narrowed to the keeper: step 2 names who to ask.
+ export const canShare = (modes = []) => (modes || []).some((m) => m === 'known' || m === 'confirm');
+ 
+ // Who else holds a vault this browser made: [{ fp, label, at }], kept in this browser (not secret: fingerprints and names).
+diff --git a/crm/site/me.js b/crm/site/me.js
+index de69f1d..1844c6f 100644
+--- a/crm/site/me.js
++++ b/crm/site/me.js
+@@ -154,11 +154,17 @@ export const otherBrowser = (to, mine) => `This code was made for another browse
+ //   signatures must check against it, so the fingerprint they compare is the one that signed. Vault keys only.
+ // A key from a browser that is not TRUSTED never replaces a key this browser already holds for that vault, and any
+ // access token in it is dropped. Without confirm, an unknown sender is refused as before.
+-// HELD until Dinis answers org-dec00058 ("Who may hand a vault key to another browser?", recommended keeper now, known
+-// later): only 'keeper' is on. localStorage crm.flag.share-from = 'known', 'confirm' or 'known,confirm' turns the others
+-// on in one browser, for testing. To land his answer, set SHARE_FROM_DEFAULT.
+-const SHARE_FROM_DEFAULT = ['keeper'];
+-export const shareFrom = () => { try { const f = String(localStorage.getItem('crm.flag.share-from') || '').split(',').map((x) => x.trim()).filter((x) => ['known', 'confirm'].includes(x)); return [...new Set([...SHARE_FROM_DEFAULT, ...f])]; } catch { return [...SHARE_FROM_DEFAULT]; } };
++// Dinis's answer to org-dec00058 ("Who may hand a vault key to another browser?"), about 12:31 UTC 2 Dec 2026, in
++// cl-1.conductor.crm's session: "Both: known, else confirm". All three are on. localStorage crm.flag.share-from can only
++// narrow this, for testing (for example 'keeper' or 'keeper,known'); it never widens past his answer. The keeper is always on.
++const SHARE_FROM_DEFAULT = ['keeper', 'known', 'confirm'];
++export const shareFrom = () => {
++  try {
++    const raw = localStorage.getItem('crm.flag.share-from'); if (raw == null || raw === '') return [...SHARE_FROM_DEFAULT];
++    const f = String(raw).split(',').map((x) => x.trim());
++    return SHARE_FROM_DEFAULT.filter((x) => x === 'keeper' || f.includes(x));
++  } catch { return [...SHARE_FROM_DEFAULT]; }
++};
+ export const groupsOf = (fp) => String(fp || '').replace(/^sha256:/, '').toUpperCase().match(/.{1,4}/g)?.join(' ') || '';
+ async function knownSigner(signer, knownKeys = []) {
+   for (const rec of knownKeys || []) {
+@@ -294,7 +300,7 @@ async function sealKeyFor(id, to, key, { subject = PERSONAL_SUBJECT, text = `You
+ }
+ // Share a vault this browser holds (org-task0081, "Share it"): seal its key to another person's browser key (their QR
+ // text or k1 code), signed by this browser, with this browser's public key inside so their receive can check who sealed
+-// it and show the fingerprint to compare. A step. Not the personal vault. Off while crm.flag.share-from is off (org-dec00058). Returns { code, qrText, to } (good for 24 hours).
++// it and show the fingerprint to compare. A step. Not the personal vault. On since Dinis answered org-dec00058 (both); off only where the flag narrows it. Returns { code, qrText, to } (good for 24 hours).
+ export const VAULT_SUBJECT = 'crm vault key';
+ export async function sealVaultFor(text, vaultId, name = '') {
+   const id = await existingIdentity(); if (!id) throw new Error('log in first');
+@@ -303,8 +309,8 @@ export async function sealVaultFor(text, vaultId, name = '') {
+   const to = await parseKeyCode(q ? q.code : text); if (!to) throw new Error('no public key found in that text');
+   if (q && q.fp !== to.signing_fingerprint) throw new Error('the key does not match its fingerprint');
+   if (to.signing_fingerprint === id.bundle.signing_fingerprint) throw new Error("that is this browser's own key");
+-  // held with receive's modes until Dinis answers org-dec00058: no browser seals a vault key while only the keeper may hand one over
+-  if (!shareFrom().some((x) => x === 'known' || x === 'confirm')) throw new Error('sharing a vault from this browser is not on yet: it waits for Dinis (org-dec00058)');
++  // no browser seals a vault key while only the keeper may hand one over (only when the flag narrows it, for testing)
++  if (!shareFrom().some((x) => x === 'known' || x === 'confirm')) throw new Error('sharing a vault from this browser is turned off here');
+   vaultId = String(vaultId || '');
+   if (!VID.test(vaultId) || vaultId === personalVault()?.id) throw new Error(vaultId === personalVault()?.id ? 'the personal vault is only yours: it is not shared' : 'not a vault id');
+   await unlock({ step: true });
+diff --git a/crm/tests/browser-create.cjs b/crm/tests/browser-create.cjs
+index 2d1477c..78fa87e 100644
+--- a/crm/tests/browser-create.cjs
++++ b/crm/tests/browser-create.cjs
+@@ -1,5 +1,6 @@
+-// Browser check of making a vault and sharing it (#/create, org-task0081, create.mjs), at 390 and 1440 px. With the flag
+-// crm.flag.share-from off (the default), Share it says to ask Dinis and seals nothing; then, with it on, two browsers:
++// Browser check of making a vault and sharing it (#/create, org-task0081, create.mjs), at 390 and 1440 px. Sharing is on
++// (Dinis, org-dec00058: both). Narrowed to the keeper with crm.flag.share-from = 'keeper' (testing only), Share it says
++// who to ask and seals nothing; then, on as shipped, two browsers:
+ // A makes and shares, B is the person A shares with. Without an access token, #/create says where the token comes from and
+ // shows no field for it. With one (made up) and the vault service blocked, Make it says plainly that it was not made. A
+ // vault A holds alone shows the amber "Only in this browser" line with Share it, on You and on Where it lives; B's key
+@@ -48,15 +49,17 @@ const check = (ok, what) => { if (!ok) errors.push(what); };
+     check(/^Only in this browser\. Share it with someone, or it is lost if this browser is cleared\./.test(await text('ul.vaults .where-warn')), `${width} You: "${await text('ul.vaults .where')}"`);
+     check(!!(await p.$('ul.vaults .where-warn a[href="#/create?share=mine0001"]')), `${width} You: no Share it`);
+ 
+-    // Share-from off (the default, org-dec00058): step 2 says to ask Dinis, with no picture or Share button; Next goes on.
++    // Narrowed to the keeper (testing only; on as shipped since org-dec00058): step 2 says who to ask, with no picture or
++    // Share button; Next goes on.
++    await p.evaluate(() => localStorage.setItem('crm.flag.share-from', 'keeper'));
+     await go(p, BASE + '#/create?share=mine0001'); await settle(p, '#cv-skip');
+     check(await text('main h1') === 'Share it' && /Ask Dinis to share this vault with them/.test(await text('main')), `${width} share off: "${await text('main')}"`);
+     check(!(await p.$('#cv-share')) && !(await p.$('#cv-file')), `${width} share off: the browser-to-browser share shows`);
+     await p.click('#cv-skip'); await p.locator('main h1').filter({ hasText: 'Where it lives' }).waitFor({ state: 'attached' });
+     check(/^Only in this browser\./.test(await text('.where-warn')), `${width} share off, where: "${await text('.where')}"`);
+-    await p.evaluate(() => localStorage.setItem('crm.flag.share-from', 'known,confirm'));
++    await p.evaluate(() => localStorage.removeItem('crm.flag.share-from'));
+ 
+-    // Share-from on. Share it: B's key picture, one QR picture back, then green.
++    // Share-from on, as shipped. Share it: B's key picture, one QR picture back, then green.
+     const bText = await B.p.evaluate(async () => (await (await import('./me.js')).myKey()).text);
+     const src = await p.evaluate(async (t) => (await import('./me.js')).qrImage(t), bText), file = path.join(tmp, `bo-${width}.gif`);
+     fs.writeFileSync(file, Buffer.from(src.split(',')[1], 'base64'));
+@@ -90,5 +93,5 @@ const check = (ok, what) => { if (!ok) errors.push(what); };
+   }
+   await b.close(); fs.rmSync(tmp, { recursive: true, force: true });
+   if (errors.length) { console.error('FAIL\n' + errors.join('\n')); process.exit(1); }
+-  console.log('PASS create: no token, name, not made, amber, share off asks Dinis, share with one, one picture, green, at 390 and 1440');
++  console.log('PASS create: no token, name, not made, amber, narrowed asks, share with one, one picture, green, at 390 and 1440');
+ })().catch((e) => { console.error(e); process.exit(1); });
+diff --git a/crm/tests/browser-share-vault.cjs b/crm/tests/browser-share-vault.cjs
+index eb246f0..cc6dfed 100644
+--- a/crm/tests/browser-share-vault.cjs
++++ b/crm/tests/browser-share-vault.cjs
+@@ -4,7 +4,8 @@
+ // gets A's fingerprint in groups and says yes, the vault comes in, marked shared by A, with no token; a key B already
+ // holds for that vault is not replaced; a code from A after B verified A's key (a crm.key/1 record B signed) opens with no
+ // confirm; an unsigned code is refused even with confirm. sealVaultFor refuses the personal vault and a vault A does not
+-// hold. Held behind crm.flag.share-from until Dinis answers org-dec00058: off, sealVaultFor throws and receive is keeper only. All keys are made up, built from parts. The vault service is blocked.
++// hold. On by default since Dinis answered org-dec00058 (both); crm.flag.share-from can only narrow it: 'keeper' makes
++// sealVaultFor throw and receive keeper only, and a value cannot widen past his answer. All keys are made up, built from parts. The vault service is blocked.
+ //   node crm/tests/browser-share-vault.cjs   (built site at http://localhost:8765, or CRM_BASE)
+ // By cl-1.crm.vault-app@SovereignWebsite.dinis, 1 Dec 2026. Apache-2.0.
+ const { chromium } = require('playwright');
+@@ -32,10 +33,16 @@ function fakeWebAuthn() {
+   const aFp = await fpOf(A), bQr = await qrOf(B), aQr = await qrOf(A);
+   await A.evaluate(async ({ k }) => (await import('./me.js')).addVault(k, 'Team', null), { k: key('q', 'team0001') });
+   const seal = (vid) => A.evaluate(async ({ q, vid }) => { try { return await (await import('./me.js')).sealVaultFor(q, vid, 'Team'); } catch (e) { return { error: e.message }; } }, { q: bQr, vid });
+-  // held until org-dec00058: with the flag off on A, sealVaultFor throws and seals nothing
++  // Dinis's answer (org-dec00058, both): with no flag all three modes are on; the flag only narrows
++  const modes = (v) => A.evaluate(async (v) => { if (v == null) localStorage.removeItem('crm.flag.share-from'); else localStorage.setItem('crm.flag.share-from', v); return (await import('./me.js')).shareFrom().join(); }, v);
++  check(await modes(null) === 'keeper,known,confirm', `default modes: ${await modes(null)}`);
++  check(await modes('keeper') === 'keeper' && await modes('keeper,known') === 'keeper,known' && await modes('confirm') === 'keeper,confirm', 'the flag does not narrow as asked');
++  check(await modes('bogus,everyone') === 'keeper', `the flag widened or kept an unknown mode: ${await modes('bogus,everyone')}`);
++  // narrowed to the keeper on A, sealVaultFor throws and seals nothing; on B, receive is keeper only
++  await flag('keeper', A); await flag('keeper');
+   const sOff = await seal('team0001');
+-  check(/not on yet/.test(sOff.error || '') && !sOff.qrText && !sOff.code, `flag off, sealVaultFor: ${JSON.stringify(sOff).slice(0, 120)}`);
+-  await flag('known,confirm', A);
++  check(/turned off here/.test(sOff.error || '') && !sOff.qrText && !sOff.code, `narrowed, sealVaultFor: ${JSON.stringify(sOff).slice(0, 120)}`);
++  await flag('', A);
+   const s1 = await seal('team0001');
+   check(s1.qrText && s1.to === (await fpOf(B)), `sealVaultFor: ${JSON.stringify(s1).slice(0, 120)}`);
+   check(/does not hold/.test((await seal('none0001')).error || ''), 'sealVaultFor sealed a vault A does not hold');
+@@ -52,7 +59,7 @@ function fakeWebAuthn() {
+   // held until org-dec00058: with the flag off, confirm and a verified key are not offered; keeper only
+   const off = await recv(s1.qrText, { answer: true });
+   check(/does not know .*refused/.test(off.error || '') && off.shown === null, `flag off, confirm: ${JSON.stringify(off).slice(0, 160)}`);
+-  await flag('known,confirm');
++  await flag('');
+   const r0 = await recv(s1.qrText, {});
+   check(/does not know .*refused/.test(r0.error || ''), `no confirm: ${JSON.stringify(r0)}`);
+   const r1 = await recv(s1.qrText, { answer: false });
+@@ -80,10 +87,10 @@ function fakeWebAuthn() {
+   // a record signed by someone else (here: A vouching for itself) is not enough
+   const self = await A.evaluate(async () => { const ME = await import('./me.js'), P = await import('./pki.js'), id = await P.existingIdentity(), v = await ME.myVerifier();
+     const t = await ME.readTheirKey(P.publicQrText(id)); return ME.signKeyRecord({ schema: 'crm.key/1', person: 'person-pat00001', code: t.code, fp: t.fp, enc_fp: t.enc_fp, label: 'Pat', how: 'qr', verified_by: 'Pat', verified_at: '2026-12-01T17:45:00Z', ...v }); });
+-  await flag('');
++  await flag('keeper');
+   const offKnown = await recv((await seal('othr0001')).qrText, { known: [rec] });
+-  check(/refused/.test(offKnown.error || ''), `flag off, verified key let in: ${JSON.stringify(offKnown).slice(0, 160)}`);
+-  await flag('known,confirm');
++  check(/refused/.test(offKnown.error || ''), `narrowed to keeper, verified key let in: ${JSON.stringify(offKnown).slice(0, 160)}`);
++  await flag('');
+   const r5 = await recv(s3.qrText, { known: [self] });
+   check(/refused/.test(r5.error || ''), `a record A signed for itself let it in: ${JSON.stringify(r5).slice(0, 160)}`);
+   // an unsigned code is refused even with confirm
+@@ -97,6 +104,6 @@ function fakeWebAuthn() {
+   await A.evaluate(async ({ k }) => (await import('./me.js')).addVault(k, 'Mine', null), { k: key('t', 'pers0001') });
+   check(/only yours/.test((await seal('pers0001')).error || ''), 'sealVaultFor sealed the personal vault');
+   await b.close();
+-  console.log(errors.length ? 'FAILED\n' + errors.join('\n') : 'OK: share a vault: flag off, no sealing and keeper only; refused without confirm, not opened on no, fingerprint shown in groups, in on yes with no token, a held key kept, a key B verified opens, a self-signed record and an unsigned code refused, the personal vault not shared');
++  console.log(errors.length ? 'FAILED\n' + errors.join('\n') : 'OK: share a vault: on by default (keeper, known, confirm), the flag only narrows, narrowed means no sealing and keeper only; refused without confirm, not opened on no, fingerprint shown in groups, in on yes with no token, a held key kept, a key B verified opens, a self-signed record and an unsigned code refused, the personal vault not shared');
+   process.exit(errors.length ? 1 : 0);
+ })();
+diff --git a/crm/tests/create-vault.test.mjs b/crm/tests/create-vault.test.mjs
+index bce542b..36a9f91 100644
+--- a/crm/tests/create-vault.test.mjs
++++ b/crm/tests/create-vault.test.mjs
+@@ -34,7 +34,7 @@ test('the three screens: one action each, no token field, the short link on each
+   assert.match(CV.whereScreen({ vault: v, where: CV.whereItLives({ id: 'v1', role: 'crm' }) }), /<h1>Where it lives<\/h1>[\s\S]*Open Our leads/);
+ });
+ 
+-test('share-from is off by default: step 2 names who to ask Dinis for, and seals nothing', () => {
++test('share-from narrowed to the keeper (testing only; on as shipped, org-dec00058): step 2 names who to ask, and seals nothing', () => {
+   const v = { id: 'v1', name: 'Our leads' };
+   assert.equal(CV.canShare(['keeper']), false); assert.equal(CV.canShare([]), false); assert.equal(CV.canShare(null), false);
+   assert.equal(CV.canShare(['keeper', 'known']), true); assert.equal(CV.canShare(['confirm']), true);
+-- 
+2.43.0
+
