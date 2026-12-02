@@ -1,0 +1,170 @@
+From e5e52881bd3e1a58188af38834df992112e8ad41 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 2 Dec 2026 13:00:47 +0000
+Subject: [PATCH] crm/site: a vault's "who can open it" in me.js: owner by
+ owner_fp, no agents in a people-only vault, holders (org-task0088)
+
+On cl-1.crm.ontologist's patch AR (owner_fp, access, crm.holders/1, holderKind), for cl-1.crm.design's shape and
+cl-1.crm.admin-dev (6)'s make-and-share screens (Dinis: a vault such as "Web Summit follow-ups" that agents never see).
+- ownsVault: a manifest with owner_fp is owned only by that key ('owner', via isVaultOwner); trust_root and created
+  are for vaults made before it.
+- sealVaultFor(text, vaultId, name, { v, maker, register, holderName }): with the open vault, holderKind decides
+  person or agent (TRUSTED, the register, a vouch or key record, or the maker's answer; agent wins). A vault for people
+  only is never sealed to an agent's key; when nothing says, it throws with err.ask and seals nothing, before any
+  passkey prompt. It returns holders, the crm/holders.json file (holdersAdd) for the page to write. Without v, as before.
+- browser-share-holders.cjs: owner by owner_fp, ask, person sealed and listed (the file checks), agent refused by the
+  maker or the register, an agent listed in a people-and-agents vault, the old call unchanged.
+The limit stays in the design's small print: "no agents" is kept by this app, not by cryptography.
+
+Agent: cl-1.crm.vault-app@SovereignWebsite.dinis
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_018yvwtQBXcarnLpCCZWDLrF
+---
+ crm/site/me.js                      | 29 +++++++++++--
+ crm/tests/browser-share-holders.cjs | 67 +++++++++++++++++++++++++++++
+ 2 files changed, 92 insertions(+), 4 deletions(-)
+ create mode 100644 crm/tests/browser-share-holders.cjs
+
+diff --git a/crm/site/me.js b/crm/site/me.js
+index dcc17d7..95fc7cb 100644
+--- a/crm/site/me.js
++++ b/crm/site/me.js
+@@ -14,7 +14,7 @@ import qrcode from './vendor/qrcode-generator/2.0.4/qrcode.mjs';
+ import { checkBundle, canonicalBytes, verifyStatement, b64 } from './vendor/pki/v0.2.28/keys.js';
+ import { parseKeyCode, parseQrText, parseCode, keyCode, compose, codeOf, qrSealed } from './vendor/pki/v0.2.28/message.js';
+ import { seal as sealEnvelope, unb64, fingerprint as fingerprintOf, verifyBytes, parseEnvelope, pem, unb64url } from './vendor/pki/v0.2.28/keys.js';
+-import { browserActive, acceptsSealedFrom, checkJoin, joinCode } from './crm.mjs';
++import { browserActive, acceptsSealedFrom, checkJoin, joinCode, isVaultOwner, holderKind, holdersAdd } from './crm.mjs';
+ 
+ const LABEL = () => 'CRM tool, ' + location.host;
+ const PASSKEY = 'crm.passkey';          // the credential id (not a secret), in this browser only
+@@ -137,8 +137,11 @@ export async function addVault(key, name, role = 'personal', { created = false }
+ // until the manifest records owner_fp)? 'root' when this browser's signing key is the manifest's trust_root (pinned by
+ // Dinis), 'created' when this browser made the vault, else null. Display only: it grants no trust, no signing and no
+ // sealing; the trust chain (vouches from trust_root) is still what the page checks for those.
++// Since the manifest has owner_fp (org-task0088, cl-1.crm.ontologist's isVaultOwner): a vault that names its owner's key
++// is owned only by that key ('owner'); the rules below are for a vault made before it.
+ export async function ownsVault(manifest, vaultId) {
+   const id = await existingIdentity(); if (!id) return null;
++  if (manifest?.owner_fp != null) return isVaultOwner(manifest, { fp: id.bundle.signing_fingerprint }) ? 'owner' : null;
+   if (manifest?.trust_root?.fp && manifest.trust_root.fp === id.bundle.signing_fingerprint) return 'root';
+   return (await vaults()).some((v) => v.id === String(vaultId || '') && v.created === true) ? 'created' : null;
+ }
+@@ -311,8 +314,14 @@ async function sealKeyFor(id, to, key, { subject = PERSONAL_SUBJECT, text = `You
+ // Share a vault this browser holds (org-task0081, "Share it"): seal its key to another person's browser key (their QR
+ // text or k1 code), signed by this browser, with this browser's public key inside so their receive can check who sealed
+ // it and show the fingerprint to compare. A step. Not the personal vault. On since Dinis answered org-dec00058 (both); off only where the flag narrows it. Returns { code, qrText, to } (good for 24 hours).
++// With v (the open vault, readVault's) it also keeps the vault's "who can open it" (org-task0088): holderKind says whether
++// the key is a person's or an agent's (TRUSTED, the register, a vouch or key record in v, or maker: 'person' | 'agent');
++// a vault for people only (manifest access 'people', the default) is never sealed to an agent's key; when nothing says,
++// it throws with err.ask = true and seals nothing, and the page asks the maker. It then also returns holders: the
++// crm/holders.json file (holdersAdd) for the page to write. Without v, as before (an older caller), and no holders.
+ export const VAULT_SUBJECT = 'crm vault key';
+-export async function sealVaultFor(text, vaultId, name = '') {
++const HOLDER_NAME_OK = /^(?!.*(?:@|:\/\/|[<>]))[^\u0000-\u001f\u007f]{1,80}$/;
++export async function sealVaultFor(text, vaultId, name = '', { v = null, maker = null, register = [], holderName = '' } = {}) {
+   const id = await existingIdentity(); if (!id) throw new Error('log in first');
+   let q = null; try { q = parseQrText(String(text).trim()); } catch { /* a bare k1 code inside other text */ }
+   if (q && q.kind !== 'key') throw new Error("that is a sealed code, not a browser's public key");
+@@ -323,11 +332,23 @@ export async function sealVaultFor(text, vaultId, name = '') {
+   if (!shareFrom().some((x) => x === 'known' || x === 'confirm')) throw new Error('sharing a vault from this browser is turned off here');
+   vaultId = String(vaultId || '');
+   if (!VID.test(vaultId) || vaultId === personalVault()?.id) throw new Error(vaultId === personalVault()?.id ? 'the personal vault is only yours: it is not shared' : 'not a vault id');
++  let kind = null;
++  if (v) {
++    const access = v.manifest?.access ?? 'people';
++    const k = holderKind(v, to.signing_fingerprint, { trusted: TRUSTED, register, maker });
++    if (k.kind === 'agent' && access === 'people') throw new Error(`this vault is for people only, and that key is an agent's (${k.from === 'maker' ? 'you said so' : 'from ' + k.from}): not shared`);
++    if (k.ask) throw Object.assign(new Error('say whether this key is a person or an agent before sharing'), { ask: true });
++    kind = k.kind;
++  }
+   await unlock({ step: true });
+   const key = await recall(id, 'vault:' + vaultId).catch(() => null); if (!key) throw new Error('this browser does not hold that vault');
+-  const label = String(name || (await vaults()).find((v) => v.id === vaultId)?.name || 'a CRM vault').replace(/[\u0000-\u001f<>]/g, '').slice(0, 80);
++  const label = String(name || (await vaults()).find((x) => x.id === vaultId)?.name || 'a CRM vault').replace(/[\u0000-\u001f<>]/g, '').slice(0, 80);
+   const sealed = await sealKeyFor(id, to, key, { subject: VAULT_SUBJECT, text: `The key to the CRM vault "${label}", from ${LABEL()}:\n${key}\nSealed by this browser's signing key: ${signerCode(id)}` });
+-  return { ...sealed, to: to.signing_fingerprint };
++  if (!v) return { ...sealed, to: to.signing_fingerprint };
++  const hn = String(holderName || to.label || '').replace(/\s+/g, ' ').trim().slice(0, 80);
++  const holders = holdersAdd(v, { fp: to.signing_fingerprint, kind, name: HOLDER_NAME_OK.test(hn) ? hn : kind === 'agent' ? 'an agent' : 'a team member' },
++    { at: new Date().toISOString().replace(/\.\d+Z$/, 'Z'), by_fp: id.bundle.signing_fingerprint });
++  return { ...sealed, to: to.signing_fingerprint, kind, holders };
+ }
+ // The browser a pasted personal code says sealed it (a fingerprint, not a secret), for the person to compare, or ''.
+ export function sealedFrom(text) { try { const q = parseQrText(String(text).trim()); return q.kind === 'sealed' ? q.from || '' : ''; } catch { return ''; } }
+diff --git a/crm/tests/browser-share-holders.cjs b/crm/tests/browser-share-holders.cjs
+new file mode 100644
+index 0000000..a2cc90f
+--- /dev/null
++++ b/crm/tests/browser-share-holders.cjs
+@@ -0,0 +1,67 @@
++// Browser check of a vault's "who can open it" in me.js (org-task0088; cl-1.crm.design's shape, cl-1.crm.ontologist's
++// owner_fp, access and crm.holders/1, patch AR). A browser A makes a vault (newVaultFiles with owner_fp) and shares it
++// with B (sealVaultFor with the open vault v):
++// - ownsVault reads owner_fp: A is 'owner', B is not, and a vault A only made here but naming another owner_fp is not A's;
++// - access 'people' (the default): nothing says what B is, so it throws with ask and seals nothing (no passkey asked);
++//   the maker says person: sealed, and holders is a crm.holders/1 file that checks (kind person, the name given, by A);
++//   the maker says agent, or the register says agent while the maker says person: refused, nothing sealed;
++// - access 'people-and-agents': an agent is sealed and listed as an agent;
++// - without v: sealed as before, no holders.
++// Keys are made up, built from parts; the vault service is never called.
++//   node crm/tests/browser-share-holders.cjs   (built site at http://localhost:8765, or CRM_BASE)
++// By cl-1.crm.vault-app@SovereignWebsite.dinis, 2 Dec 2026. Apache-2.0.
++const { chromium } = require('playwright');
++const BASE = process.env.CRM_BASE || 'http://localhost:8765/';
++const errors = [];
++const check = (ok, what) => { if (!ok) errors.push(what); };
++(async () => {
++  const b = await chromium.launch();
++  const browser = async (name) => {
++    const ctx = await b.newContext({ viewport: { width: 390, height: 800 } });
++    let prompts = 0; await ctx.exposeFunction('__prompted', () => { prompts++; });
++    await ctx.addInitScript(() => { try { localStorage.setItem('crm.passkey', 'AAAA'); } catch {}
++      Object.defineProperty(navigator, 'credentials', { configurable: true, value: { get: async () => { await window.__prompted(); return {}; }, create: async () => ({ rawId: new Uint8Array([1]) }) } }); });
++    await ctx.route(/sgraph\.ai/, (r) => r.abort());
++    const p = await ctx.newPage(); p.on('pageerror', (e) => errors.push(`${name}: page error ${e.message}`));
++    await p.goto(BASE + '#/me'); await p.waitForSelector('#li-name'); await p.fill('#li-name', name); await p.click('#login [type=submit]'); await p.waitForSelector('img.qr', { timeout: 30000 });
++    return { p, prompts: () => prompts };
++  };
++  const A = await browser('Pat Maker'), B = await browser('Sam Member');
++  const bQr = await B.p.evaluate(async () => { const P = await import('./pki.js'); return P.publicQrText(await P.existingIdentity()); });
++  const bFp = await B.p.evaluate(async () => (await (await import('./pki.js')).existingIdentity()).bundle.signing_fingerprint);
++  const aFp = await A.p.evaluate(async () => (await (await import('./pki.js')).existingIdentity()).bundle.signing_fingerprint);
++  // A's vault, made here, naming A as owner_fp
++  const mk = (who, access) => ({ owner: 'Pat Maker', at: '2026-12-02T12:00:00Z', name: 'Web Summit follow-ups', owner_fp: who, ...(access ? { access } : {}) });
++  await A.p.evaluate(async () => (await import('./me.js')).addVault(['sgit', 'private', 'vault', ''].join('_') + 'q'.repeat(24) + ':wsfu0001', 'Web Summit follow-ups', 'personal', { created: true }));
++  const owns = async (X, files) => X.p.evaluate(async (f) => { const M = await import('./crm.mjs'); const v = M.readVault(Object.fromEntries(M.newVaultFiles(f).map((x) => [x.path, x.text]))); return (await import('./me.js')).ownsVault(v.manifest, 'wsfu0001'); }, files);
++  check(await owns(A, mk(aFp)) === 'owner', 'A is not read as owner by owner_fp');
++  check(await owns(B, mk(aFp)) === null, 'B is read as owner');
++  check(await owns(A, mk('sha256:0000000000000000')) === null, 'a vault naming another owner_fp is read as A\'s because A made it here');
++  // seal with v
++  const seal = (opts, files) => A.p.evaluate(async ({ q, opts, files }) => {
++    const M = await import('./crm.mjs'), ME = await import('./me.js');
++    const v = M.readVault(Object.fromEntries(M.newVaultFiles(files).map((x) => [x.path, x.text])));
++    try { const r = await ME.sealVaultFor(q, 'wsfu0001', 'Web Summit follow-ups', { v, ...opts }); return { ok: !!r.qrText, kind: r.kind, holders: r.holders?.[0]?.record || null, path: r.holders?.[0]?.path, problems: r.holders ? M.checkHolders(v, r.holders[0].record) : null }; }
++    catch (e) { return { error: e.message, ask: e.ask === true }; }
++  }, { q: bQr, opts, files });
++  const p0 = A.prompts();
++  const asked = await seal({}, mk(aFp));
++  check(asked.ask === true && /person or an agent/.test(asked.error || '') && !asked.ok, `nothing says what B is: ${JSON.stringify(asked)}`);
++  check(A.prompts() === p0, 'asking the maker asked the passkey first');
++  const person = await seal({ maker: 'person', holderName: 'Sam Member' }, mk(aFp));
++  const h = person.holders?.holders?.[0];
++  check(person.ok && person.kind === 'person' && person.path === 'crm/holders.json' && person.problems?.length === 0 && h?.fp === bFp && h?.kind === 'person' && h?.name === 'Sam Member' && h?.added_by_fp === aFp, `maker says person: ${JSON.stringify(person).slice(0, 300)}`);
++  const agent = await seal({ maker: 'agent' }, mk(aFp));
++  check(/for people only/.test(agent.error || '') && !agent.ok, `people only, maker says agent: ${JSON.stringify(agent)}`);
++  const reg = [{ fp: bFp, statements: [{ type: 'identity', body: { kind: 'agent' } }] }];
++  const regAgent = await seal({ maker: 'person', register: reg }, mk(aFp));
++  check(/for people only/.test(regAgent.error || '') && /register/.test(regAgent.error || ''), `register says agent, maker says person: ${JSON.stringify(regAgent)}`);
++  const both = await seal({ maker: 'agent', holderName: 'an <b>agent' }, mk(aFp, 'people-and-agents'));
++  check(both.ok && both.kind === 'agent' && both.holders?.holders?.[0]?.kind === 'agent' && both.holders.holders[0].name === 'an agent' && both.problems?.length === 0, `people and agents, an agent: ${JSON.stringify(both).slice(0, 300)}`);
++  // without v, as before
++  const plain = await A.p.evaluate(async (q) => { const r = await (await import('./me.js')).sealVaultFor(q, 'wsfu0001', 'Web Summit follow-ups'); return { ok: !!r.qrText, holders: 'holders' in r }; }, bQr);
++  check(plain.ok && !plain.holders, `without v: ${JSON.stringify(plain)}`);
++  await b.close();
++  console.log(errors.length ? 'FAILED\n' + errors.join('\n') : 'OK: share holders: owner by owner_fp, people-only asks then seals a person and lists them, refuses an agent (maker or register), people-and-agents lists an agent, without v as before');
++  process.exit(errors.length ? 1 : 0);
++})();
+-- 
+2.43.0
+
