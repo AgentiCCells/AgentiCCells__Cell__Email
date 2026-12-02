@@ -57,10 +57,12 @@ Proposal: a public page on the site (for example /directory/) with one card per 
 
 Dinis Cruz, in cl-1.conductor.crm's session, as relayed by the conductor: "Joining is the yes". Giving the team your key QR to join means agreeing to be listed (name and public key) for sharing. The conductor's condition: the join page says so plainly before anyone is listed, and members who joined before are told first. This answers "Open for Dinis" item 2 above.
 
-Draft copy (proposal, with cl-1.crm.design for its word):
+Copy agreed with cl-1.crm.design (13:10 UTC, design's edits applied):
 
-1. Join page, above the key QR: "Joining lists you on the team page: your name and your public key, so the team can share vaults with you and check what you sign. Nothing else about you is listed."
-2. You's join step: the same line, muted.
-3. For members who joined before (Dinis sends it): "A quick note: the team page will now list each member's name and public key, so we can share vaults with each other and check what we sign. Nothing else is listed. If you'd rather not be on it, just tell me." followed by "Open: https://crm.tool.sovereignweb.site/app/#/me" (the directory page once it exists).
+1. Join page, above the key QR: "Joining lists you on the team page: the name you give here and your key's public part, so the team can share vaults with you. Nothing else about you is listed, and you can ask to be taken off."
+2. You's join step: the same line, muted and small, beside "Send your key".
+3. For members who joined before (Dinis sends it on WhatsApp): "A quick note: the team page will now list each member's name and the public part of their key, so we can share vaults with each other. Nothing else is listed. If you'd rather not be on it, just tell me." followed by "Open: https://crm.tool.sovereignweb.site/app/#/me" (swapped for the team page once it exists).
+
+Words: "team page" in everything people read; "directory" stays the internal and pki name. The name listed is the one the person types on the join page, exactly as typed (their choice, so their consent); the by= name is Dinis's label for the invite, never listed.
 
 Also from the 12:50 check of live v0.1.219: Dinis can share any vault his browser holds from #/create?share=<id>, adding the person by their key QR picture. "Share it" shows on You only beside a vault this browser made and holds alone; a "Share it" on every held vault is with cl-1.crm.admin-dev (6).
