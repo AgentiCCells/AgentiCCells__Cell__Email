@@ -12,7 +12,7 @@
       "value": "crm/team/cl-1.crm.onboarding/ and crm/notes/ in AgentiCCells/AgentiCCells__Cell__Email"
     }
   ],
-  "key_ref": "pki.sgit.ai:sha256:ead93f0a930198cb",
+  "key_ref": "crm/team/keys/cl-1-crm-onboarding-sovereignwebsite.json",
   "experience": [
     {
       "at": "2026-12-01T16:37Z",
