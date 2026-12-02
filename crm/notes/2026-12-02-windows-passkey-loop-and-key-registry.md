@@ -52,3 +52,15 @@ Also: "I feel that the new UI it's a bit too aggressive." (for cl-1.crm.design).
 Dinis Cruz, typed, in cl-1.crm.onboarding's session: "a global directory of public contacts which we can use our team as example which we can use (very importantly) to publish they public key as QR code (and other details about them)".
 
 Proposal: a public page on the site (for example /directory/) with one card per entry: name, role, a short line, the public key as a QR picture (the same pki.sgit.ai key QR the You page makes), both fingerprints, and when and how the person agreed to be listed. Source: one file per entry (a crm.contact-card/1 record, schema by cl-1.crm.ontologist), built into the page; the agents' keys already published under site/keys/ and data/recipients/ fill the agents' cards from day one. First entries: Dinis (on his word above) and the team's agents. Members are added as each says yes (a "List me in the directory" choice at join, and a yes asked of those already in). Anyone can then take a card's QR, seal to that person, and check what they sign.
+
+## Decided: joining is the yes (Dinis, 2 Dec, about 13:03 UTC)
+
+Dinis Cruz, in cl-1.conductor.crm's session, as relayed by the conductor: "Joining is the yes". Giving the team your key QR to join means agreeing to be listed (name and public key) for sharing. The conductor's condition: the join page says so plainly before anyone is listed, and members who joined before are told first. This answers "Open for Dinis" item 2 above.
+
+Draft copy (proposal, with cl-1.crm.design for its word):
+
+1. Join page, above the key QR: "Joining lists you on the team page: your name and your public key, so the team can share vaults with you and check what you sign. Nothing else about you is listed."
+2. You's join step: the same line, muted.
+3. For members who joined before (Dinis sends it): "A quick note: the team page will now list each member's name and public key, so we can share vaults with each other and check what we sign. Nothing else is listed. If you'd rather not be on it, just tell me." followed by "Open: https://crm.tool.sovereignweb.site/app/#/me" (the directory page once it exists).
+
+Also from the 12:50 check of live v0.1.219: Dinis can share any vault his browser holds from #/create?share=<id>, adding the person by their key QR picture. "Share it" shows on You only beside a vault this browser made and holds alone; a "Share it" on every held vault is with cl-1.crm.admin-dev (6).
