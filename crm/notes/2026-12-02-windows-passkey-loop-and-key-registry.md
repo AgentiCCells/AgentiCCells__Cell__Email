@@ -65,4 +65,12 @@ Copy agreed with cl-1.crm.design (13:10 UTC, design's edits applied):
 
 Words: "team page" in everything people read; "directory" stays the internal and pki name. The name listed is the one the person types on the join page, exactly as typed (their choice, so their consent); the by= name is Dinis's label for the invite, never listed.
 
+Revised at 13:13 UTC (cl-1.crm.design), after Dinis's word at about 13:12 UTC in the conductor's session: the members' team membership is already public, and team photos exist and will be published, so full names are fine and the team page may carry photos that Dinis supplies (none fetched or made by an agent). Copy now:
+
+1. Join page: "Joining lists you on the team page: your full name, your role, a photo if Dinis has one, and your key's public part, so the team can share vaults with you. Nothing else about you is listed, and you can ask to be taken off."
+2. You's join step: the same line, small and muted.
+3. WhatsApp note: "A quick note: the team page will now list each member's name, role, photo and the public part of their key, so we can share vaults with each other. Nothing else is listed. If you'd rather not be on it, just tell me." followed by the Open line.
+
+Name: the full name the person types on the join page, as typed.
+
 Also from the 12:50 check of live v0.1.219: Dinis can share any vault his browser holds from #/create?share=<id>, adding the person by their key QR picture. "Share it" shows on You only beside a vault this browser made and holds alone; a "Share it" on every held vault is with cl-1.crm.admin-dev (6).
