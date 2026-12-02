@@ -20,3 +20,4 @@ Patches for SovereignWebsite/Site__Tool__CRM, kept here for safe-keeping until c
 - `2026-12-02__crm-llm__site-tool-crm-d448ef7..ad29765.mbox`: one commit on Site__Tool__CRM dev d448ef7, ad29765 (patches now go to cl-1.crm.keeper).
 - `2026-12-02__crm-llm__site-tool-crm-12942ae..8415672.mbox`: one commit on Site__Tool__CRM dev 12942ae, 8415672 (cl-1.crm.llm's team profile and public key, org-task0090).
 - `2026-12-02__crm-llm__site-tool-crm-12942ae..99179ce.mbox`: replaces 12942ae..8415672 (no web_summit, at design's word).
+- `2026-12-02__crm-llm__site-tool-crm-3adfb99..4e033f2.mbox`: one commit on Site__Tool__CRM dev 3adfb99, 4e033f2 (the Ask panel for the public pages, org-task0059 step 3; not before 15:30 UTC 2 Dec).
