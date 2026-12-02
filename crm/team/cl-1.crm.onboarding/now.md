@@ -5,7 +5,9 @@ Updated 1 Dec 2026, 17:53 UTC (session clock). Hand-over: a new session reads th
 ## Cases (case ids only; records in the CRM team vault m330f3fd, written by cl-1.crm.pm)
 - case-ad771f: Dinis's iPad. Opened.
 - case-906d6e: second member. Key in by QR picture 16:08Z, sealed by cl-1.maestro by 16:08:55Z, opened by 16:49:27Z (phone 16:46). Member record people/p-ed8507bb (no name, signing fp sha256:19dedd31fec3056c); first task "Read how we handle contacts" (org-task0078, done).
-- A third person's QR is still to come from Dinis.
+- Third member (no case id yet; to open via pm when the team restarts): key sign fp sha256:c62aa0a3d0a4194b, CRM team vault sealed by cl-1.maestro at 10:58 UTC on 2 Dec; on Windows, may hit the passkey loop.
+- case-55be1a: fourth member, key in from Dinis about 12:08 UTC on 2 Dec (sign fp sha256:8838b3785640177b, checked), seal asked of cl-1.maestro; to record via pm when the team restarts.
+- The team is paused at Dinis's word (23:23 UTC, 1 Dec, via cl-1.maestro). The Windows passkey escape valve waits on his unpause (crm/notes/2026-12-02-windows-passkey-loop-and-key-registry.md).
 
 ## Done today
 - Invite workflow and drafts, QR-only, each ask ending "Open: <short link>": crm/notes/2026-12-01-onboarding-invite-workflow.md.
