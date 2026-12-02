@@ -23,3 +23,4 @@ Patches for SovereignWebsite/Site__Tool__CRM, kept here for safe-keeping until c
 - `2026-12-02__crm-llm__site-tool-crm-3adfb99..4e033f2.mbox`: one commit on Site__Tool__CRM dev 3adfb99, 4e033f2 (the Ask panel for the public pages, org-task0059 step 3; not before 15:30 UTC 2 Dec).
 - `2026-12-02__crm-llm__site-tool-crm-3adfb99..c5e8d29.mbox`: replaces 3adfb99..4e033f2 (the test serves site/ as deployed).
 - `2026-12-02__crm-llm__site-tool-crm-3eb424a..d96a6be.mbox`: replaces 12942ae..99179ce (profile only, key_ref to crm/team/keys/, no site/keys file).
+- `2026-12-02__crm-llm__site-tool-crm-be3fc00..445e11b.mbox`: one commit on Site__Tool__CRM dev be3fc00, 445e11b (the public-page Ask test takes the page's own line; hand-over).
