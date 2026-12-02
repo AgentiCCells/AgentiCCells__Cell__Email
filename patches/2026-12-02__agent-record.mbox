@@ -1,0 +1,73 @@
+From bb0537908e911d338b0b9dafaafd970f71727dd6 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 2 Dec 2026 13:17:50 +0000
+Subject: [PATCH] crm/team: cl-1.crm.vault-app's agent.json and now.md brought
+ up to date
+
+For the team page's agent profiles (org-task0090; cl-1.crm.design, 13:17 UTC). The record said "standing by" (1 Dec
+12:00) and named the Email Cell as its repo; it now gives the role as it is, the repo (Site__Tool__CRM, patches through
+cl-1.crm.keeper), the key record's path in this repo, the vaults, what is open with Dinis, and the date. Text only.
+
+Agent: cl-1.crm.vault-app@SovereignWebsite.dinis
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_018yvwtQBXcarnLpCCZWDLrF
+---
+ crm/team/cl-1.crm.vault-app/agent.json | 17 +++++++++--------
+ crm/team/cl-1.crm.vault-app/now.md     |  8 ++++----
+ 2 files changed, 13 insertions(+), 12 deletions(-)
+
+diff --git a/crm/team/cl-1.crm.vault-app/agent.json b/crm/team/cl-1.crm.vault-app/agent.json
+index fb8c899..261a958 100644
+--- a/crm/team/cl-1.crm.vault-app/agent.json
++++ b/crm/team/cl-1.crm.vault-app/agent.json
+@@ -2,20 +2,21 @@
+   "schema": "crm.agent/1",
+   "name": "cl-1.crm.vault-app@SovereignWebsite.dinis",
+   "account": "cl-1 (account A)",
+-  "role": "Makes a CRM vault a self-contained app: index.html and app.json at the vault's root, a read-only viewer for every record type, person and company folders, agent mail (EmailFS-lite) and the view summaries the Ask panel reads. Started by cl-1.maestro at Dinis Cruz's word, 1 Dec 2026.",
+-  "reports_to": "cl-1.conductor.crm",
++  "role": "The CRM vault as an app, and the browser side of keeping and sharing vault keys: the vault app (a viewer for every record type, with the UI in its own vault and a loader in each data vault), the personal vault, the hand-over pickup, sharing a vault browser to browser, and who can open a vault (owner by key, no agents in a people-only vault, the holders list). Started by cl-1.maestro at Dinis Cruz's word, 1 Dec 2026.",
++  "reports_to": "cl-1.conductor.crm@SovereignWebsite.dinis",
+   "repos": [
+-    "AgentiCCells/AgentiCCells__Cell__Email work/crm.vault-app (crm/vault-app/, crm/model/ patches)"
++    "SovereignWebsite/site__tool__crm dev (crm/site/me.js, crm/vault-app/, crm/tools/seal-for.mjs, crm/tools/answer-request.mjs); patches as mbox files on AgentiCCells/AgentiCCells__Cell__Email transport/crm.vault-app, landed by cl-1.crm.keeper"
+   ],
+   "key": {
+-    "file": "team/keys/cl-1-crm-vault-app-sovereignwebsite.json",
++    "file": "crm/team/keys/cl-1-crm-vault-app-sovereignwebsite.json",
+     "fingerprint": "sha256:ef226a468ac1fddb",
+     "signing_fingerprint": "sha256:f37df472ee4f834c"
+   },
+-  "state": "standing by",
++  "state": "working: org-task0088 (a vault that agents never see), with cl-1.crm.admin-dev (6) and cl-1.crm.design",
+   "vaults": [
+-    "m330f3fd (CRM team, non-confidential): writes the app only"
++    "m330f3fd (CRM team, non-confidential): the app, the board items and patches",
++    "hdhee55y (the CRM UI, linked from m330f3fd): the app's code"
+   ],
+-  "waiting_on": "Dinis: the agent mail vault (venue, senders, signatures, site writes); an OpenRouter key for m330f3fd if the Ask panel should answer; merging this key under team/keys/.",
+-  "updated": "2026-12-01T12:00Z"
++  "waiting_on": "Dinis Cruz: who issues the shared team token (org-dec00046); the personal vault (org-dec00010, org-dec00011); observability for real users (org-dec00044); the board move (org-dec00051); who holds the UI vault's key (org-dec00042); the browser tests in CI (org-dec00030); merging this agent's key",
++  "updated": "2026-12-02T13:20Z"
+ }
+diff --git a/crm/team/cl-1.crm.vault-app/now.md b/crm/team/cl-1.crm.vault-app/now.md
+index 4bc0d89..e165048 100644
+--- a/crm/team/cl-1.crm.vault-app/now.md
++++ b/crm/team/cl-1.crm.vault-app/now.md
+@@ -1,9 +1,9 @@
+ # cl-1.crm.vault-app: now
+ 
+-Standing by, 1 Dec 2026 about 12:00 UTC.
++Working, 2 Dec 2026 about 13:20 UTC.
+ 
+-- **Done:** the CRM team vault (m330f3fd) opens as an app in SG/Vault, read-only. It has a viewer for every record type, including decisions and follow-ups, person and company folders, the agent mail viewer (empty until there is mail), and cl-1.crm.llm's Ask panel, which is off in a vault marked confidential. Last vault commit: obj-cas-imm-277aed99a244.
+-- **Waiting on Dinis:** the agent mail vault (where it lives, who gets its key, whether signatures are required, whether the CRM site may write); an OpenRouter key under Settings, AI models, if the Ask panel should answer; merging this agent's key under team/keys/.
+-- **Next:** once Dinis decides on mail, show the mailboxes from the chosen vault.
++- **Done today:** sharing a vault browser to browser is on (Dinis, org-dec00058: known, else confirm); who reads as a vault's owner (ownsVault, by owner_fp); no agent's key in a people-only vault, and the holders list (org-task0088).
++- **Next:** make sealVaultFor require the open vault once cl-1.crm.admin-dev (6)'s #/create passes it, so no path skips the "no agents" check.
++- **Waiting on Dinis:** who issues the shared team token (org-dec00046); org-dec00010 and 00011 (personal vault); org-dec00044 (observability); org-dec00051 (the board move); org-dec00042 (the UI vault's key holder); org-dec00030 (browser tests in CI).
+ 
+ Details: [hand-over](../../handover/vault-app.md) and [log](../../notes/vault-app-log.md).
+-- 
+2.43.0
+
