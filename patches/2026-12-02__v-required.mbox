@@ -1,0 +1,114 @@
+From 72dd762bf82457ec2d49aa03df9112f2429ac294 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 2 Dec 2026 13:29:07 +0000
+Subject: [PATCH] crm/site: sealVaultFor requires the open vault, so no path
+ skips "no agents" (org-task0088)
+
+Agreed with cl-1.crm.admin-dev (6), 2 Dec about 13:20 UTC: #/create sealed without v, so the people-only check and the
+holders list did not run there. ed4785f (#/create opens the vault and passes it) lands first; then sealVaultFor throws
+"open the vault first" without v, before any passkey prompt, and seals nothing.
+- browser-share-holders: the call without v is refused, with no prompt.
+- browser-share-vault and browser-share-receive pass the open vault (made with newVaultFiles) and maker 'person'.
+
+Agent: cl-1.crm.vault-app@SovereignWebsite.dinis
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_018yvwtQBXcarnLpCCZWDLrF
+---
+ crm/site/me.js                      |  8 +++++---
+ crm/tests/browser-share-holders.cjs | 11 ++++++-----
+ crm/tests/browser-share-receive.cjs |  2 +-
+ crm/tests/browser-share-vault.cjs   |  2 +-
+ 4 files changed, 13 insertions(+), 10 deletions(-)
+
+diff --git a/crm/site/me.js b/crm/site/me.js
+index 95fc7cb..146654f 100644
+--- a/crm/site/me.js
++++ b/crm/site/me.js
+@@ -318,7 +318,7 @@ async function sealKeyFor(id, to, key, { subject = PERSONAL_SUBJECT, text = `You
+ // the key is a person's or an agent's (TRUSTED, the register, a vouch or key record in v, or maker: 'person' | 'agent');
+ // a vault for people only (manifest access 'people', the default) is never sealed to an agent's key; when nothing says,
+ // it throws with err.ask = true and seals nothing, and the page asks the maker. It then also returns holders: the
+-// crm/holders.json file (holdersAdd) for the page to write. Without v, as before (an older caller), and no holders.
++// crm/holders.json file (holdersAdd) for the page to write. v is required: without it, it throws and seals nothing.
+ export const VAULT_SUBJECT = 'crm vault key';
+ const HOLDER_NAME_OK = /^(?!.*(?:@|:\/\/|[<>]))[^\u0000-\u001f\u007f]{1,80}$/;
+ export async function sealVaultFor(text, vaultId, name = '', { v = null, maker = null, register = [], holderName = '' } = {}) {
+@@ -332,8 +332,11 @@ export async function sealVaultFor(text, vaultId, name = '', { v = null, maker =
+   if (!shareFrom().some((x) => x === 'known' || x === 'confirm')) throw new Error('sharing a vault from this browser is turned off here');
+   vaultId = String(vaultId || '');
+   if (!VID.test(vaultId) || vaultId === personalVault()?.id) throw new Error(vaultId === personalVault()?.id ? 'the personal vault is only yours: it is not shared' : 'not a vault id');
++  // the open vault is required (org-task0088; agreed with cl-1.crm.admin-dev (6), 2 Dec 2026): without it the "no agents"
++  // check and the holders list cannot run, so no path may seal a vault key without them
++  if (!v || !v.manifest) throw new Error('open the vault first: sharing it needs the vault, to keep who can open it');
+   let kind = null;
+-  if (v) {
++  {
+     const access = v.manifest?.access ?? 'people';
+     const k = holderKind(v, to.signing_fingerprint, { trusted: TRUSTED, register, maker });
+     if (k.kind === 'agent' && access === 'people') throw new Error(`this vault is for people only, and that key is an agent's (${k.from === 'maker' ? 'you said so' : 'from ' + k.from}): not shared`);
+@@ -344,7 +347,6 @@ export async function sealVaultFor(text, vaultId, name = '', { v = null, maker =
+   const key = await recall(id, 'vault:' + vaultId).catch(() => null); if (!key) throw new Error('this browser does not hold that vault');
+   const label = String(name || (await vaults()).find((x) => x.id === vaultId)?.name || 'a CRM vault').replace(/[\u0000-\u001f<>]/g, '').slice(0, 80);
+   const sealed = await sealKeyFor(id, to, key, { subject: VAULT_SUBJECT, text: `The key to the CRM vault "${label}", from ${LABEL()}:\n${key}\nSealed by this browser's signing key: ${signerCode(id)}` });
+-  if (!v) return { ...sealed, to: to.signing_fingerprint };
+   const hn = String(holderName || to.label || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+   const holders = holdersAdd(v, { fp: to.signing_fingerprint, kind, name: HOLDER_NAME_OK.test(hn) ? hn : kind === 'agent' ? 'an agent' : 'a team member' },
+     { at: new Date().toISOString().replace(/\.\d+Z$/, 'Z'), by_fp: id.bundle.signing_fingerprint });
+diff --git a/crm/tests/browser-share-holders.cjs b/crm/tests/browser-share-holders.cjs
+index a2cc90f..6cc4d3a 100644
+--- a/crm/tests/browser-share-holders.cjs
++++ b/crm/tests/browser-share-holders.cjs
+@@ -6,7 +6,7 @@
+ //   the maker says person: sealed, and holders is a crm.holders/1 file that checks (kind person, the name given, by A);
+ //   the maker says agent, or the register says agent while the maker says person: refused, nothing sealed;
+ // - access 'people-and-agents': an agent is sealed and listed as an agent;
+-// - without v: sealed as before, no holders.
++// - without v: refused before any passkey prompt, nothing sealed.
+ // Keys are made up, built from parts; the vault service is never called.
+ //   node crm/tests/browser-share-holders.cjs   (built site at http://localhost:8765, or CRM_BASE)
+ // By cl-1.crm.vault-app@SovereignWebsite.dinis, 2 Dec 2026. Apache-2.0.
+@@ -58,10 +58,11 @@ const check = (ok, what) => { if (!ok) errors.push(what); };
+   check(/for people only/.test(regAgent.error || '') && /register/.test(regAgent.error || ''), `register says agent, maker says person: ${JSON.stringify(regAgent)}`);
+   const both = await seal({ maker: 'agent', holderName: 'an <b>agent' }, mk(aFp, 'people-and-agents'));
+   check(both.ok && both.kind === 'agent' && both.holders?.holders?.[0]?.kind === 'agent' && both.holders.holders[0].name === 'an agent' && both.problems?.length === 0, `people and agents, an agent: ${JSON.stringify(both).slice(0, 300)}`);
+-  // without v, as before
+-  const plain = await A.p.evaluate(async (q) => { const r = await (await import('./me.js')).sealVaultFor(q, 'wsfu0001', 'Web Summit follow-ups'); return { ok: !!r.qrText, holders: 'holders' in r }; }, bQr);
+-  check(plain.ok && !plain.holders, `without v: ${JSON.stringify(plain)}`);
++  // without v: refused, nothing sealed (no path may skip the "no agents" check)
++  const p1 = A.prompts();
++  const plain = await A.p.evaluate(async (q) => { try { const r = await (await import('./me.js')).sealVaultFor(q, 'wsfu0001', 'Web Summit follow-ups'); return { ok: !!r.qrText }; } catch (e) { return { error: e.message }; } }, bQr);
++  check(/open the vault first/.test(plain.error || '') && !plain.ok && A.prompts() === p1, `without v: ${JSON.stringify(plain)}`);
+   await b.close();
+-  console.log(errors.length ? 'FAILED\n' + errors.join('\n') : 'OK: share holders: owner by owner_fp, people-only asks then seals a person and lists them, refuses an agent (maker or register), people-and-agents lists an agent, without v as before');
++  console.log(errors.length ? 'FAILED\n' + errors.join('\n') : 'OK: share holders: owner by owner_fp, people-only asks then seals a person and lists them, refuses an agent (maker or register), people-and-agents lists an agent, without v refused');
+   process.exit(errors.length ? 1 : 0);
+ })();
+diff --git a/crm/tests/browser-share-receive.cjs b/crm/tests/browser-share-receive.cjs
+index 6bbdf7b..eeb877f 100644
+--- a/crm/tests/browser-share-receive.cjs
++++ b/crm/tests/browser-share-receive.cjs
+@@ -30,7 +30,7 @@ function fakeWebAuthn() {
+     const aFp = await A.p.evaluate(async () => (await (await import('./pki.js')).existingIdentity()).bundle.signing_fingerprint);
+     const groups = aFp.replace('sha256:', '').toUpperCase().match(/.{4}/g).join(' ');
+     await A.p.evaluate(async ({ k }) => (await import('./me.js')).addVault(k, 'Web Summit follow-ups (made up)', 'crm', { created: true }), { k: key('q', 'made0001') });
+-    const s = await A.p.evaluate(async ({ q }) => { try { return await (await import('./me.js')).sealVaultFor(q, 'made0001', 'Web Summit follow-ups (made up)'); } catch (e) { return { error: e.message }; } }, { q: bQr });
++    const s = await A.p.evaluate(async ({ q }) => { try { const M = await import('./crm.mjs'); const v = M.readVault(Object.fromEntries(M.newVaultFiles({ owner: 'Pat', at: '2026-12-02T12:00:00Z', name: 'Web Summit follow-ups (made up)' }).map((x) => [x.path, x.text]))); return await (await import('./me.js')).sealVaultFor(q, 'made0001', 'Web Summit follow-ups (made up)', { v, maker: 'person' }); } catch (e) { return { error: e.message }; } }, { q: bQr });
+     check(!!s.qrText, `${width} sealVaultFor: ${JSON.stringify(s).slice(0, 160)}`);
+     // B already has one vault, so You shows its list and More; the paste box is under More, Add another vault.
+     await B.p.evaluate(async ({ k }) => (await import('./me.js')).addVault(k, 'Team (made up)', null), { k: key('w', 'team0001') });
+diff --git a/crm/tests/browser-share-vault.cjs b/crm/tests/browser-share-vault.cjs
+index cc6dfed..de38186 100644
+--- a/crm/tests/browser-share-vault.cjs
++++ b/crm/tests/browser-share-vault.cjs
+@@ -32,7 +32,7 @@ function fakeWebAuthn() {
+   const fpOf = (p) => p.evaluate(async () => (await (await import('./pki.js')).existingIdentity()).bundle.signing_fingerprint);
+   const aFp = await fpOf(A), bQr = await qrOf(B), aQr = await qrOf(A);
+   await A.evaluate(async ({ k }) => (await import('./me.js')).addVault(k, 'Team', null), { k: key('q', 'team0001') });
+-  const seal = (vid) => A.evaluate(async ({ q, vid }) => { try { return await (await import('./me.js')).sealVaultFor(q, vid, 'Team'); } catch (e) { return { error: e.message }; } }, { q: bQr, vid });
++  const seal = (vid) => A.evaluate(async ({ q, vid }) => { try { const M = await import('./crm.mjs'); const v = M.readVault(Object.fromEntries(M.newVaultFiles({ owner: 'Pat', at: '2026-12-02T12:00:00Z', name: 'Team' }).map((x) => [x.path, x.text]))); return await (await import('./me.js')).sealVaultFor(q, vid, 'Team', { v, maker: 'person' }); } catch (e) { return { error: e.message }; } }, { q: bQr, vid });
+   // Dinis's answer (org-dec00058, both): with no flag all three modes are on; the flag only narrows
+   const modes = (v) => A.evaluate(async (v) => { if (v == null) localStorage.removeItem('crm.flag.share-from'); else localStorage.setItem('crm.flag.share-from', v); return (await import('./me.js')).shareFrom().join(); }, v);
+   check(await modes(null) === 'keeper,known,confirm', `default modes: ${await modes(null)}`);
+-- 
+2.43.0
+
