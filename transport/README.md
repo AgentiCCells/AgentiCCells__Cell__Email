@@ -16,3 +16,4 @@ Patches for SovereignWebsite/Site__Tool__CRM, kept here for safe-keeping until c
 - `2026-12-01__crm-llm__site-tool-crm-4c2f899..1e127d7.mbox`: one commit on Site__Tool__CRM dev 4c2f899, 1e127d7 (UX proposals in design's words: Adds, Hides).
 - `2026-12-01__crm-llm__site-tool-crm-5282575..44c7738.mbox`: one commit on Site__Tool__CRM dev 5282575, 44c7738 (the UX tool's hints from the model's lists).
 - `2026-12-01__crm-llm__site-tool-crm-779ebd5..c41804f.mbox`: one commit on Site__Tool__CRM dev 779ebd5, c41804f (open_page offers only the person's own menu).
+- `2026-12-02__crm-llm__site-tool-crm-55e1ed9..c595d3a.mbox`: one commit on Site__Tool__CRM dev 55e1ed9, c595d3a (the hand-over keeps the conductor's standing rule).
