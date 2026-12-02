@@ -38,3 +38,11 @@ Dinis Cruz, 2 Dec 2026, about 11:05 UTC, in cl-1.crm.onboarding's session (spoke
 
 1. Option 3a or 3b for the second member's own vault.
 2. Whether giving a key to Dinis counts as agreeing to be listed, or (as proposed) a separate yes is asked.
+
+## A generic signed hand-over (Dinis, 2 Dec, about 12:16 UTC)
+
+Dinis Cruz, spoken, in cl-1.crm.onboarding's session: "Then the access key. We also need a way just to give that. In fact, we need a way to maybe give some data to the server, to the client. Sorry, to the client, and knowing that that is signed. So, for example, it means that I should be able to maybe some configuration materials, so you can make it a bit more generic. Because if I send a message that's been signed by us, for example, or by each other, that is more trusted ... we should have a more generic way to provide secrets and configurations and even vault keys. So almost like sending a vault key is just one type of data that can be sent and shared between users once you have their public key, which we should now have."
+
+Proposal: one sealed, signed hand-over kind with typed items: vault key, access token, configuration (for example the site's settings), and later others. The page shows who signed it and checks the signer against the published keys; each item type has its own "accept" (add the vault, keep the token sealed to this browser, apply the configuration). Sender: any person or agent with a published key; receiver: any browser whose public key is known. The pki.sgit.ai message format already carries text, files and a grant; this gives the CRM page a schema for what is inside (ontologist) and one receive step for all of them (vault-app, admin-dev). Seal-for becomes one sender of it.
+
+Also: "I feel that the new UI it's a bit too aggressive." (for cl-1.crm.design).
