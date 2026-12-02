@@ -19,3 +19,4 @@ Patches for SovereignWebsite/Site__Tool__CRM, kept here for safe-keeping until c
 - `2026-12-02__crm-llm__site-tool-crm-55e1ed9..c595d3a.mbox`: one commit on Site__Tool__CRM dev 55e1ed9, c595d3a (the hand-over keeps the conductor's standing rule).
 - `2026-12-02__crm-llm__site-tool-crm-d448ef7..ad29765.mbox`: one commit on Site__Tool__CRM dev d448ef7, ad29765 (patches now go to cl-1.crm.keeper).
 - `2026-12-02__crm-llm__site-tool-crm-12942ae..8415672.mbox`: one commit on Site__Tool__CRM dev 12942ae, 8415672 (cl-1.crm.llm's team profile and public key, org-task0090).
+- `2026-12-02__crm-llm__site-tool-crm-12942ae..99179ce.mbox`: replaces 12942ae..8415672 (no web_summit, at design's word).

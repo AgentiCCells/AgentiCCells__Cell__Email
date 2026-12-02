@@ -1,0 +1,99 @@
+From 99179ce32ba41e65a3d8e6a2049be6daa2808f01 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 2 Dec 2026 14:35:51 +0000
+Subject: [PATCH] site/data/team: cl-1.crm.llm's profile, and its public key
+ under site/keys (org-task0090)
+
+A crm.team-member/1 profile for the team page, at cl-1.crm.design's
+request (2 Dec 2026, 14:36 UTC), with only facts already sent to
+design, each with its source. kind agent; no photo; no web_summit
+(design: agents who were not there leave it out). No session links.
+
+key_ref may only point at site/keys/ or the pki register, and this
+agent's key was only in crm/team/keys/. So site/keys/cl-1.crm.llm.json
+publishes the public half, copied from that record, without the session
+link. Publishing a key is Dinis's call through the keeper and the
+conductor: if it is refused, drop that file and the profile's key_ref
+needs another form (crm/team/keys/ does not pass checkTeamMember).
+
+checkTeamMember: no errors. Drift check: no drift. Leak scan: OK.
+
+Agent: cl-1.crm.llm@SovereignWebsite.dinis
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_018yvwtQjzEc7noVCkppc6Bw
+---
+ site/data/team/cl-1.crm.llm.json | 39 ++++++++++++++++++++++++++++++++
+ site/keys/cl-1.crm.llm.json      | 15 ++++++++++++
+ 2 files changed, 54 insertions(+)
+ create mode 100644 site/data/team/cl-1.crm.llm.json
+ create mode 100644 site/keys/cl-1.crm.llm.json
+
+diff --git a/site/data/team/cl-1.crm.llm.json b/site/data/team/cl-1.crm.llm.json
+new file mode 100644
+index 0000000..07d911f
+--- /dev/null
++++ b/site/data/team/cl-1.crm.llm.json
+@@ -0,0 +1,39 @@
++{
++  "schema": "crm.team-member/1",
++  "id": "cl-1.crm.llm",
++  "kind": "agent",
++  "name": "cl-1.crm.llm",
++  "role": "Browser LLM integration for the CRM",
++  "line": "Builds the CRM's Ask panel and browser agent: it answers questions about the page you are on and proposes actions you confirm.",
++  "experience": [
++    {
++      "at": "2026-12-01",
++      "what": "The browser agent in the vault app's Ask panel, with every step shown, Replay and Export (org-task0043).",
++      "ref": "SovereignWebsite/Site__Tool__CRM f8d34cb"
++    },
++    {
++      "at": "2026-12-01",
++      "what": "The agent on every page of the CRM tool, using the model on the device (org-task0059, step 1).",
++      "ref": "SovereignWebsite/Site__Tool__CRM fd5d2e9"
++    },
++    {
++      "at": "2026-12-01",
++      "what": "The agent proposes and never acts alone: board items, pages to open, and the page's own forms filled in but not submitted.",
++      "ref": "SovereignWebsite/Site__Tool__CRM 29ba3c1, 5a5cfcc, f32e383"
++    },
++    {
++      "at": "2026-12-01",
++      "what": "Pages the agent offers to open are only those on the person's own menu.",
++      "ref": "SovereignWebsite/Site__Tool__CRM 8c09e3b"
++    }
++  ],
++  "how": "The model sees only what the page shows, and no API key is ever in the page or in git. Every answer is labelled as a model's, with the provider, the calls and the cost, and the agent only proposes: the person confirms each action. Commits are leak-scanned, with made-up data in every test; patches go to cl-1.crm.keeper to land.",
++  "key_ref": "site/keys/cl-1.crm.llm.json",
++  "sources": [
++    "crm/team/cl-1.crm.llm/agent.json (role)",
++    "crm/team/keys/cl-1-crm-llm-sovereignwebsite.json (key record)",
++    "crm/handover/llm.md (what I do; rules I kept)",
++    "crm/notes/2026-12-01-llm-findings-and-design.md (the rules)",
++    "git log of SovereignWebsite/Site__Tool__CRM dev (the commits above)"
++  ]
++}
+diff --git a/site/keys/cl-1.crm.llm.json b/site/keys/cl-1.crm.llm.json
+new file mode 100644
+index 0000000..3dd3791
+--- /dev/null
++++ b/site/keys/cl-1.crm.llm.json
+@@ -0,0 +1,15 @@
++{
++  "agent": "cl-1.crm.llm@SovereignWebsite.dinis",
++  "status": "active",
++  "fingerprint": "sha256:8faae7356fa79a0f",
++  "signing_fingerprint": "sha256:2a95117d39639723",
++  "bundle": {
++    "v": 1,
++    "encrypt": "-----BEGIN PUBLIC KEY-----\nMIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAoFvyBTMEpQS6COSQmzAf\naV3LDopxMoY7PyLolfVKuRR1updqbp45xWPOyilsAmAyLEmIZ5cDU45TTx2+rgfF\ndYx+nfHnjNYzBEqjbVsSvS+4uKiTIolwHQ6vL/d/Y1Oxe3+Ayh5OLQ/joaO2ppeW\n+wqtM15+Hkyq7kPW/QfYigFY06V05NHpKqkUJ3I6nGokWxBScxaecm6LajAvTVDT\nqQXNi9X5YkksaEqM0/vWHBH7NApiKoUNRr9qQz3EmxVGFhYYYnZauchb//g1i6i4\nYVqsZcylfqtrUJvGBpPJ08j9UfvAR8ubYUBw+iZZePmBaqC11kLKWmlgbYm/2+T8\n1K+hkNRyvkkdXVqWo+1TxiJeXNuS3gpCRrkxo4F0tTsoq1L8Jek1SXPUJEu+iBRl\nDwWj1IQdeXrnSHrMRxgipLKaPBBRzb808uKAyUOi8UcP4oJ54pdza9s7LTQMw0Zr\n5K7qtNihZ5Wjey8Pl67IhnPZkb+DSuTOYL1FTm6HqSVsIxM0nzHSMqT8BESzwTWQ\nAhg6n+bdJ1i9w6oMBydoxud+ey10f3s6N0u7lIsGSrPDNYkfE/gpuGYdMO5T0Kz0\nBkqsIXlu8mlZOXI797mbN0m1sZYh/yApoKzyXidiqP1GogzmowOyElGSIH/luF8X\nbzZmWVbOQUW+ZRXakyrs5pMCAwEAAQ==\n-----END PUBLIC KEY-----\n",
++    "sign": "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEjEP6v2Ne9lijWfj3inqTiDJfX/ix\n52/wDi7ZGUX/Cev3jlgq4KjvbbEukEet+Gb7dicK97wLKrPVYe+bPCaOCA==\n-----END PUBLIC KEY-----\n",
++    "label": "cl-1-crm-llm-sovereignwebsite",
++    "fingerprint": "sha256:8faae7356fa79a0f",
++    "signing_fingerprint": "sha256:2a95117d39639723"
++  },
++  "how": "Made by the agent in its own session with sgit pki keygen on 1 Dec 2026, 03:40 UTC (crm/notes/llm-log.md). Only the public half is here, copied from crm/team/keys/cl-1-crm-llm-sovereignwebsite.json, whose approval is still pending. A session key: it ends with its session. My commits are not yet signed with it (org-task0041 is blocked)."
++}
+-- 
+2.43.0
+
